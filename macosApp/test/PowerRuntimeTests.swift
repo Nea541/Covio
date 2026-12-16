@@ -264,6 +264,75 @@ final class PowerRuntimeTests: XCTestCase {
         XCTAssertFalse(runtime.leases.contains { $0.source == .rule && $0.reason == "Closed-lid policy" })
     }
 
+    func testIncreasingTheClosedLidTimeCapRearmsTheOriginalCycle() {
+        var now: Int64 = 1_000
+        fixture.privileged.match = true
+        observation.value = makeObservation(
+            powerState: .acPower,
+            batteryPercent: 80,
+            hasBattery: true,
+            lidState: .closed
+        )
+        runtime = makeRuntime(
+            config: makeConfig(closedLidTimeCapMinutes: 30, closedLidZeroBrightness: true),
+            displayConfig: makeDisplayConfig(policy: .adapter),
+            nowEpochSeconds: { now }
+        )
+        runtime.start()
+
+        now = 2_801
+        runtime.refresh()
+        XCTAssertFalse(runtime.decision.preventLidSleep)
+
+        now = 2_861
+        runtime.updateConfig(
+            makeConfig(closedLidTimeCapMinutes: 60, closedLidZeroBrightness: true),
+            displayConfig: makeDisplayConfig(policy: .adapter),
+            sleepProtectionEnabled: true
+        )
+
+        XCTAssertTrue(runtime.decision.preventLidSleep)
+        XCTAssertTrue(runtime.decision.preventUserIdleDisplaySleep)
+        XCTAssertTrue(fixture.privileged.sleepDisabled)
+        let lease = runtime.leases.first { $0.source == .rule && $0.level == .closedLid }
+        XCTAssertEqual(lease?.createdAtEpochSeconds, 1_000)
+        XCTAssertEqual(lease?.expiresAtEpochSeconds?.int64Value, 4_600)
+
+        now = 4_601
+        runtime.refresh()
+        XCTAssertFalse(runtime.decision.preventLidSleep)
+        XCTAssertFalse(fixture.privileged.sleepDisabled)
+    }
+
+    func testStillExpiredClosedLidTimeCapDoesNotRearm() {
+        var now: Int64 = 1_000
+        fixture.privileged.match = true
+        observation.value = makeObservation(
+            powerState: .acPower,
+            batteryPercent: 80,
+            hasBattery: true,
+            lidState: .closed
+        )
+        runtime = makeRuntime(
+            config: makeConfig(closedLidTimeCapMinutes: 30, closedLidZeroBrightness: true),
+            displayConfig: makeDisplayConfig(policy: .adapter),
+            nowEpochSeconds: { now }
+        )
+        runtime.start()
+
+        now = 2_801
+        runtime.refresh()
+        runtime.updateConfig(
+            makeConfig(closedLidTimeCapMinutes: 30, closedLidZeroBrightness: true),
+            displayConfig: makeDisplayConfig(policy: .adapter),
+            sleepProtectionEnabled: true
+        )
+
+        XCTAssertFalse(runtime.decision.preventLidSleep)
+        XCTAssertFalse(fixture.privileged.sleepDisabled)
+        XCTAssertFalse(runtime.leases.contains { $0.source == .rule && $0.level == .closedLid })
+    }
+
     func testChangingTheClosedLidPolicyReleasesTheAutomaticLease() {
         fixture.privileged.match = true
         observation.value = makeObservation(
