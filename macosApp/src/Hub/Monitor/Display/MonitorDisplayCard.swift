@@ -91,14 +91,14 @@ struct MonitorDisplayCard: View {
                         )
                         VStack(alignment: .leading, spacing: MacTheme.space1) {
                             Text(ContractCopy.copyMonitorDisplayBrightness.text(for: language))
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(MacTheme.textSecondary)
                             Text(stateText)
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(MacTheme.textPrimary)
                             HStack(alignment: .firstTextBaseline, spacing: 4) {
                                 Text(ContractCopy.copyMonitorDisplayPower.text(for: language))
-                                    .font(.system(size: 9, weight: .medium))
+                                    .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(MacTheme.textSecondary)
                                 Text(powerText)
                                     .font(.system(size: 15, weight: .semibold, design: .rounded))
@@ -107,7 +107,7 @@ struct MonitorDisplayCard: View {
                             }
                             if let powerUnavailableText {
                                 Text(powerUnavailableText)
-                                    .font(.system(size: 9))
+                                    .font(.system(size: 11))
                                     .foregroundStyle(MacTheme.textSecondary)
                                     .lineLimit(2)
                             }
@@ -216,8 +216,8 @@ struct MonitorDisplayCard: View {
                     value: detailsPresented
                 )
         }
-        .font(.system(size: 9, weight: .medium))
-        .frame(height: 12)
+        .font(.system(size: 11, weight: .medium))
+        .frame(minHeight: 16)
     }
 
     private var stateText: String {
@@ -231,7 +231,7 @@ struct MonitorDisplayCard: View {
 
     private var brightnessText: String {
         display.brightnessPercent.map { "\(Int(min(100, max(0, $0)).rounded()))%" }
-            ?? ContractCopy.copyMonitorUnavailable.text(for: language)
+            ?? "—"
     }
 
     private var brightnessFraction: Double? {
