@@ -110,6 +110,8 @@ final class PowerRuntime {
     private var wakeFallbackTask: Task<Void, Never>?
     private var appliedPowerLidDisplayOff = true
     private var automaticClosedLidCapLatched = false
+    /// 上限触发后保留周期起点，调大上限时仍按原合盖周期计算剩余时间。
+    private var automaticClosedLidCycleStartEpochSeconds: Int64?
     private var applicationError: String?
 
     init(
@@ -254,6 +256,8 @@ final class PowerRuntime {
         appliedSystem = false
         appliedDisplay = false
         appliedLid = false
+        automaticClosedLidCapLatched = false
+        automaticClosedLidCycleStartEpochSeconds = nil
         applicationError = nil
     }
 
@@ -275,11 +279,14 @@ final class PowerRuntime {
             self.displayConfig = displayConfig
             if displayConfig.closedLidPowerPolicy != previousPolicy {
                 automaticClosedLidCapLatched = false
+                automaticClosedLidCycleStartEpochSeconds = nil
             }
         }
         config = next.normalized()
         if !self.sleepProtectionEnabled || !config.enabled {
             leases.removeAll(keepingCapacity: true)
+            automaticClosedLidCapLatched = false
+            automaticClosedLidCycleStartEpochSeconds = nil
             applicationError = nil
         }
         refresh()
@@ -368,6 +375,12 @@ final class PowerRuntime {
 
         if observation.lidState == .open {
             automaticClosedLidCapLatched = false
+            automaticClosedLidCycleStartEpochSeconds = nil
+        }
+        if automaticClosedLidCapLatched,
+           let cycleStart = automaticClosedLidCycleStartEpochSeconds,
+           now - cycleStart < Int64(config.closedLidTimeCapMinutes) * 60 {
+            automaticClosedLidCapLatched = false
         }
         let automaticLidLease = automaticClosedLidLease
         let automaticCapReleased = automaticLidLease.map { lease in
@@ -376,6 +389,7 @@ final class PowerRuntime {
         } ?? false
         if automaticCapReleased {
             automaticClosedLidCapLatched = true
+            automaticClosedLidCycleStartEpochSeconds = automaticLidLease?.createdAtEpochSeconds
             recordHistory(.guardReleased, detail: "closed-lid-time-cap", at: now)
         }
 
@@ -406,6 +420,9 @@ final class PowerRuntime {
         )
         if containsReleaseVeto(nextDecision.safetyVetoes) {
             leases.removeAll(keepingCapacity: true)
+            if !automaticClosedLidCapLatched {
+                automaticClosedLidCycleStartEpochSeconds = nil
+            }
             nextDecision = PowerPolicy.shared.decide(
                 config: config,
                 snapshot: snapshot,
@@ -499,7 +516,12 @@ final class PowerRuntime {
         }
 
         let existing = automaticClosedLidLeases
-        let capStart = existing.map(\.createdAtEpochSeconds).min() ?? now
+        let capStart = existing.map(\.createdAtEpochSeconds).min()
+            ?? automaticClosedLidCycleStartEpochSeconds
+            ?? now
+        if !desired.isEmpty {
+            automaticClosedLidCycleStartEpochSeconds = capStart
+        }
         let capEnd = capStart + Int64(config.closedLidTimeCapMinutes) * 60
         let desiredIDs = Set(desired.map(\.id))
         let stale = existing.filter { lease in
@@ -509,6 +531,9 @@ final class PowerRuntime {
         if !stale.isEmpty {
             let staleIDs = Set(stale.map(\.id))
             leases.removeAll { staleIDs.contains($0.id) }
+        }
+        if desired.isEmpty, automaticClosedLidLeases.isEmpty, !automaticClosedLidCapLatched {
+            automaticClosedLidCycleStartEpochSeconds = nil
         }
 
         var changed = !stale.isEmpty
