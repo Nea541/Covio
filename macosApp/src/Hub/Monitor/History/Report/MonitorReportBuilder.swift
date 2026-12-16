@@ -1,5 +1,15 @@
 import Foundation
 
+private extension Array {
+    func sortedIfNeeded<Value: Comparable>(by keyPath: KeyPath<Element, Value>) -> [Element] {
+        guard count > 1 else { return self }
+        for index in 1 ..< count where self[index - 1][keyPath: keyPath] > self[index][keyPath: keyPath] {
+            return sorted { $0[keyPath: keyPath] < $1[keyPath: keyPath] }
+        }
+        return self
+    }
+}
+
 /// 把历史样本转换为可生成 HTML 的报告事实。
 struct MonitorReportBuilder: Sendable {
     let store: any MonitorHistoryStoring
@@ -12,9 +22,9 @@ struct MonitorReportBuilder: Sendable {
         let events = try await store.events(from: range.start, to: range.end)
         let gaps = try await store.gaps(overlapping: range.start, through: range.end)
         let epochs = try await store.systemEpochs()
-        let sortedSamples = samples.sorted { $0.sampledAt < $1.sampledAt }
-        let sortedEvents = events.sorted { $0.occurredAt < $1.occurredAt }
-        let sortedGaps = gaps.sorted { $0.startedAt < $1.startedAt }
+        let sortedSamples = samples.sortedIfNeeded(by: \.sampledAt)
+        let sortedEvents = events.sortedIfNeeded(by: \.occurredAt)
+        let sortedGaps = gaps.sortedIfNeeded(by: \.startedAt)
         let buckets = makeBuckets(samples: sortedSamples, range: range)
         let coverage = makeCoverage(samples: sortedSamples, gaps: sortedGaps, range: range)
         let peaks = makePeaks(samples: sortedSamples)

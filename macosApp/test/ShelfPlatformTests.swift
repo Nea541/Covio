@@ -131,6 +131,33 @@ final class ShelfPlatformTests: XCTestCase {
         XCTAssertEqual(appeared, ["pending.png"])
     }
 
+    func testScanDoesNotReinspectKnownFiles() throws {
+        let desktop = directory.appendingPathComponent("Desktop", isDirectory: true)
+        try FileManager.default.createDirectory(at: desktop, withIntermediateDirectories: true)
+        try makeFile("a.png", in: desktop)
+        try makeFile("b.png", in: desktop)
+        var inspections = 0
+        let watcher = ScreenshotWatcher(
+            directory: desktop,
+            dedicatedDirectory: directory.appendingPathComponent("Screenshots", isDirectory: true),
+            requireScreenCaptureAttribute: true,
+            debounceSeconds: 0,
+            attributeReader: { _ in
+                inspections += 1
+                return true
+            },
+            onNew: { _ in }
+        )
+        defer { watcher.close() }
+
+        watcher.scan()
+        XCTAssertEqual(inspections, 2)
+        inspections = 0
+        watcher.scan()
+
+        XCTAssertEqual(inspections, 0, "已知文件不应在每次目录事件后重复读取属性")
+    }
+
     func testScanReportsARecreatedFile() throws {
         let dedicated = directory.appendingPathComponent("Screenshots", isDirectory: true)
         try FileManager.default.createDirectory(at: dedicated, withIntermediateDirectories: true)
