@@ -206,6 +206,61 @@ final class NotchShellControllerTests: XCTestCase {
         waitUntil("关闭 Popover 后应恢复自动收起") { controller.state == .hidden }
     }
 
+    func testClickingInsideKeepsTheHubOpenUntilAnOutsideClick() throws {
+        let controller = try controllerWithPointerInsideHub()
+        controller.start()
+        defer { controller.stop() }
+
+        controller.show()
+        waitUntil("展开后应该进入 ACTIVE") { controller.state == .active }
+
+        controller.pointerClickedInsideHub()
+        controller.pointerExitedHub()
+        XCTAssertTrue(controller.keepsOpenAfterInteraction)
+        XCTAssertEqual(controller.outputState, .ready)
+
+        RunLoop.current.run(
+            until: Date().addingTimeInterval(HubMotion.pointerExitCollapseDelay + 0.3)
+        )
+        XCTAssertEqual(controller.state, .active, "点击后不能因指针离开自动收起")
+
+        controller.pointerClickedOutsideHub()
+        waitUntil("点击界面外后应该收起") { controller.state == .hidden }
+        XCTAssertFalse(controller.keepsOpenAfterInteraction)
+    }
+
+    func testSecondGestureCollapsesAnInteractionHeldWorkbench() throws {
+        let controller = try controllerWithPointerInsideHub()
+        controller.start()
+        defer { controller.stop() }
+
+        controller.show()
+        waitUntil("展开后应该进入 ACTIVE") { controller.state == .active }
+        controller.pointerClickedInsideHub()
+
+        controller.showFromGesture()
+        waitUntil("再次手势后应该收起") { controller.state == .hidden }
+        XCTAssertFalse(controller.keepsOpenAfterInteraction)
+    }
+
+    func testInteractionHoldResetsForTheNextPresentation() throws {
+        let controller = try controllerWithPointerInsideHub()
+        controller.start()
+        defer { controller.stop() }
+
+        controller.show()
+        waitUntil("展开后应该进入 ACTIVE") { controller.state == .active }
+        controller.pointerClickedInsideHub()
+        controller.requestCollapse()
+        waitUntil("显式收起后应该回到 HIDDEN") { controller.state == .hidden }
+
+        controller.show()
+        waitUntil("重新展开后应该进入 ACTIVE") { controller.state == .active }
+        XCTAssertFalse(controller.keepsOpenAfterInteraction)
+        controller.pointerExitedHub()
+        waitUntil("未再次点击时仍按原规则自动收起") { controller.state == .hidden }
+    }
+
     /// 显式收起先关闭 Popover，再开始 Hub 的收起动画。
     func testExplicitCollapseWaitsForThePopoverToClose() throws {
         let controller = try controllerWithPointerInsideHub()

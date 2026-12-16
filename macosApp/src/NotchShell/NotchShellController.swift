@@ -43,6 +43,11 @@ final class NotchShellController {
     private let pointerLocation: @MainActor () -> CGPoint
     private var collapseAfterPopoversDismiss = false
     private var keepOpenUntilPointerEnters = false
+    /// 用户点击过工作台内部后保持展开，直到显式入口或界面外点击收起。
+    private(set) var keepsOpenAfterInteraction = false
+    private var localOutsideClickMonitor: Any?
+    private var globalOutsideClickMonitor: Any?
+    private var activationObserver: NSObjectProtocol?
 
     /// 运行时。Hub 的设置页读它。测试与预览里可以是 nil，那时设置页显示占位。
     var runtime: AppRuntime?
@@ -87,6 +92,8 @@ final class NotchShellController {
     func stop() {
         cancelTimers()
         keepOpenUntilPointerEnters = false
+        keepsOpenAfterInteraction = false
+        removeOutsideClickMonitors()
         popoverCoordinator.onActivityChanged = nil
         popoverCoordinator.reset()
         workbench.endInitialHoverProtection()
@@ -116,15 +123,24 @@ final class NotchShellController {
             return
         }
         collapseAfterPopoversDismiss = false
+        keepsOpenAfterInteraction = false
+        removeOutsideClickMonitors()
         // 菜单栏图标、菜单动作、快捷键和手势都不会把指针移进工作台。
         // 显式入口先把面板展开，等指针真正进入后再恢复自动收起。
         keepOpenUntilPointerEnters = true
         send(.pointerEnteredHotZone)
     }
 
-    /// 手势入口打开工作台。语义与 `show()` 相同，保留独立入口便于调用方表达来源。
+    /// 手势入口打开工作台；已经展开时再次触发会收起。
     func showFromGesture() {
-        show()
+        if state == .hidden || state == .exit {
+            show()
+            return
+        }
+        if keepsOpenAfterInteraction, workbench.isEditing {
+            workbench.isEditing = false
+        }
+        requestCollapse()
     }
 
     /// 请求收起。
@@ -151,7 +167,28 @@ final class NotchShellController {
 
     /// 指针离开面板。抽成方法是为了让测试能直接驱动这条路径。
     func pointerExitedHub() {
+        guard !keepsOpenAfterInteraction else { return }
         send(.pointerExitedHub)
+    }
+
+    /// 工作台内部收到第一次点击后，停止指针离开自动收起。
+    func pointerClickedInsideHub() {
+        guard state == .open || state == .active else { return }
+        keepsOpenAfterInteraction = true
+        cancelCollapseTimer()
+        if state == .active, outputState == .collapsed {
+            outputState = .ready
+        }
+        installOutsideClickMonitors()
+    }
+
+    /// 保持态下点击面板之外的界面后收起。抽成方法便于测试。
+    func pointerClickedOutsideHub() {
+        guard keepsOpenAfterInteraction else { return }
+        if workbench.isEditing {
+            workbench.isEditing = false
+        }
+        requestCollapse()
     }
 
     // MARK: - 状态机
@@ -173,6 +210,8 @@ final class NotchShellController {
             workbench.cancelHoverSwitch()
             workbench.endInitialHoverProtection()
             collapseAfterPopoversDismiss = false
+            keepsOpenAfterInteraction = false
+            removeOutsideClickMonitors()
             beginCollapse()
         }
 
@@ -276,9 +315,59 @@ final class NotchShellController {
             send(.collapseRequested)
             return
         }
+        guard !keepsOpenAfterInteraction else { return }
         guard state == .open || state == .active else { return }
         if !workbench.isEditing, !pointerIsInsideHubPanel {
             startCollapseTimer()
+        }
+    }
+
+    /// 保持态只需要在指针离开后面板仍显示时监听界面外点击。
+    ///
+    /// 本地监听覆盖本进程的其他窗口；全局监听覆盖其他进程的鼠标按下。
+    /// 应用激活通知作为不具备全局鼠标事件权限时的补充：切换到其他应用
+    /// 同样会结束保持态。
+    private func installOutsideClickMonitors() {
+        guard localOutsideClickMonitor == nil, globalOutsideClickMonitor == nil else { return }
+        let events: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        let panel = hubPanel
+        localOutsideClickMonitor = NSEvent.addLocalMonitorForEvents(matching: events) { [weak self, weak panel] event in
+            if let panel, event.window !== panel {
+                self?.pointerClickedOutsideHub()
+            }
+            return event
+        }
+        globalOutsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.pointerClickedOutsideHub()
+            }
+        }
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey]
+                as? NSRunningApplication
+            guard application?.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
+            Task { @MainActor [weak self] in
+                self?.pointerClickedOutsideHub()
+            }
+        }
+    }
+
+    private func removeOutsideClickMonitors() {
+        if let localOutsideClickMonitor {
+            NSEvent.removeMonitor(localOutsideClickMonitor)
+            self.localOutsideClickMonitor = nil
+        }
+        if let globalOutsideClickMonitor {
+            NSEvent.removeMonitor(globalOutsideClickMonitor)
+            self.globalOutsideClickMonitor = nil
+        }
+        if let activationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(activationObserver)
+            self.activationObserver = nil
         }
     }
 
@@ -349,6 +438,7 @@ final class NotchShellController {
     }
 
     private func startCollapseTimer() {
+        guard !keepsOpenAfterInteraction else { return }
         cancelCollapseTimer()
         collapseTimer = schedule(after: HubMotion.pointerExitCollapseDelay) { [weak self] in
             self?.send(.collapseRequested)
@@ -387,6 +477,7 @@ final class NotchShellController {
         host.onPointerEnter = { [weak self] in self?.pointerEnteredHub() }
         host.onPointerExit = { [weak self] in self?.pointerExitedHub() }
         panel.contentView = host
+        panel.onPointerDown = { [weak self] in self?.pointerClickedInsideHub() }
         // Escape 先清搜索：用户在搜索时按 Escape 想关掉结果，不是收起整个面板。
         panel.onCancel = { [weak self] in
             guard let self else { return }

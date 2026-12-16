@@ -103,6 +103,8 @@ final class HotZonePanel: ShellPanel {
 final class HubPanel: ShellPanel {
     /// Escape 的处理。`cancelOperation` 与 `keyDown` 都会走到这里。
     var onCancel: (() -> Void)?
+    /// 面板内容收到鼠标按下。控制器用它把展开态切换为交互保持态。
+    var onPointerDown: (() -> Void)?
 
     private static let escapeKeyCode: UInt16 = 53
 
@@ -115,6 +117,16 @@ final class HubPanel: ShellPanel {
     }
 
     override var canBecomeKey: Bool { true }
+
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+            onPointerDown?()
+        default:
+            break
+        }
+        super.sendEvent(event)
+    }
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == Self.escapeKeyCode {
