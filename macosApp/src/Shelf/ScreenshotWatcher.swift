@@ -91,9 +91,9 @@ final class ScreenshotWatcher: @unchecked Sendable {
         }
 
         // 启动时先把已有的文件记下来。否则第一次扫描会把旧截图当成新的。
-        let existing = listFiles()
+        let existing = listRegularFileNames()
         lock.lock()
-        known.formUnion(existing.map(canonical))
+        known.formUnion(existing)
         let cancelled = !running
         lock.unlock()
         guard !cancelled else { return }
@@ -158,18 +158,17 @@ final class ScreenshotWatcher: @unchecked Sendable {
     ///
     /// 测试直接调这个，不需要真的等文件系统事件。
     func scan() {
+        guard let entries = listEntries() else { return }
+        let current = entries.map { (name: $0.lastPathComponent, file: $0) }
+        let present = Set(current.map(\.name))
         var appeared: [URL] = []
-        let current = listFiles().map { file in
-            (file: file, key: canonical(file))
-        }
-        let present = Set(current.map(\.key))
         lock.lock()
         // 删除后的同名文件要能重新识别。
         known.formIntersection(present)
-        for entry in current where !known.contains(entry.key) {
+        for entry in current where !known.contains(entry.name) {
             // 系统可能先建文件，再写截图属性。属性还没到时不能记为已处理。
-            guard isCandidate(entry.file) else { continue }
-            known.insert(entry.key)
+            guard isRegularFile(entry.file), isCandidate(entry.file) else { continue }
+            known.insert(entry.name)
             appeared.append(entry.file)
         }
         lock.unlock()
@@ -201,21 +200,26 @@ final class ScreenshotWatcher: @unchecked Sendable {
         )
     }
 
-    private func listFiles() -> [URL] {
-        let keys: [URLResourceKey] = [.isRegularFileKey]
-        guard let entries = try? FileManager.default.contentsOfDirectory(
+    private func listEntries() -> [URL]? {
+        try? FileManager.default.contentsOfDirectory(
             at: directory,
-            includingPropertiesForKeys: keys,
+            includingPropertiesForKeys: nil,
             options: [.skipsHiddenFiles]
-        ) else { return [] }
-        return entries.filter { url in
-            let values = try? url.resourceValues(forKeys: Set(keys))
-            return values?.isRegularFile == true
-        }
+        )
     }
 
-    /// 规范化路径。解析不了符号链接时退回绝对路径。
-    private func canonical(_ url: URL) -> String {
-        url.resolvingSymlinksInPath().standardizedFileURL.path
+    private func isRegularFile(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
+    }
+
+    private func listRegularFileNames() -> [String] {
+        guard let entries = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else { return [] }
+        return entries.compactMap { url in
+            isRegularFile(url) ? url.lastPathComponent : nil
+        }
     }
 }

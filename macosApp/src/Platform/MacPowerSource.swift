@@ -18,6 +18,7 @@ final class MacPowerSource: NSObject, PowerSource, @unchecked Sendable {
     private var runLoopSource: CFRunLoopSource?
     private var eventThread: Thread?
     private var pollTimer: DispatchSourceTimer?
+    private var lastNotifiedReading: BatteryReading?
     private var stopped = false
 
     func read() -> BatteryStatus? {
@@ -25,8 +26,10 @@ final class MacPowerSource: NSObject, PowerSource, @unchecked Sendable {
     }
 
     func subscribe(listener_: @escaping () -> Void) {
+        let initial = Self.readBatteryReading()
         lock.lock()
         listener = listener_
+        lastNotifiedReading = initial
         stopped = false
         lock.unlock()
 
@@ -38,6 +41,7 @@ final class MacPowerSource: NSObject, PowerSource, @unchecked Sendable {
         lock.lock()
         stopped = true
         listener = nil
+        lastNotifiedReading = nil
         let source = runLoopSource
         runLoopSource = nil
         lock.unlock()
@@ -50,11 +54,18 @@ final class MacPowerSource: NSObject, PowerSource, @unchecked Sendable {
 
     // MARK: - 私有
 
-    private func notify() {
+    private func notifyIfPowerChanged() {
+        let reading = Self.readBatteryReading()
         lock.lock()
         let listener = self.listener
+        let changed = !stopped && lastNotifiedReading != reading
+        if changed {
+            lastNotifiedReading = reading
+        }
         lock.unlock()
-        listener?()
+        if changed {
+            listener?()
+        }
     }
 
     private func registerPowerNotifications() {
@@ -62,7 +73,7 @@ final class MacPowerSource: NSObject, PowerSource, @unchecked Sendable {
         let context = Unmanaged.passUnretained(self).toOpaque()
         guard let source = IOPSNotificationCreateRunLoopSource({ context in
             guard let context else { return }
-            Unmanaged<MacPowerSource>.fromOpaque(context).takeUnretainedValue().notify()
+            Unmanaged<MacPowerSource>.fromOpaque(context).takeUnretainedValue().notifyIfPowerChanged()
         }, context)?.takeRetainedValue() else { return }
 
         lock.lock()
@@ -101,13 +112,13 @@ final class MacPowerSource: NSObject, PowerSource, @unchecked Sendable {
         timer.schedule(deadline: .now(), repeating: 5)
         timer.setEventHandler { [weak self] in
             guard let self, !self.isStopped else { return }
-            self.notify()
+            self.notifyIfPowerChanged()
         }
         pollTimer = timer
         timer.resume()
     }
 
-    internal struct BatteryReading {
+    internal struct BatteryReading: Equatable {
         let status: BatteryStatus?
         let percent: Int?
         let hasInternalBattery: Bool?

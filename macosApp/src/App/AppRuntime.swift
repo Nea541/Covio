@@ -17,6 +17,36 @@ struct GlobalTriggerStatus: Equatable, Sendable {
     var swipeDeviceCount: Int?
 }
 
+enum AppRuntimeTickPolicy {
+    static let idleRefreshIntervalMilliseconds: Int64 = 30_000
+    static let activeHelperProbeIntervalMilliseconds: Int64 = 5_000
+    static let idleHelperProbeIntervalMilliseconds: Int64 = 30_000
+
+    static func shouldRefreshRuntime(
+        nowMillis: Int64,
+        lastRefreshAtMillis: Int64,
+        requiresFastRefresh: Bool
+    ) -> Bool {
+        guard lastRefreshAtMillis > 0 else { return true }
+        guard nowMillis >= lastRefreshAtMillis else { return true }
+        guard !requiresFastRefresh else { return true }
+        return nowMillis - lastRefreshAtMillis >= idleRefreshIntervalMilliseconds
+    }
+
+    static func shouldProbeHelper(
+        nowMillis: Int64,
+        lastProbeAtMillis: Int64,
+        requiresFastRefresh: Bool
+    ) -> Bool {
+        guard lastProbeAtMillis > 0 else { return true }
+        guard nowMillis >= lastProbeAtMillis else { return true }
+        let interval = requiresFastRefresh
+            ? activeHelperProbeIntervalMilliseconds
+            : idleHelperProbeIntervalMilliseconds
+        return nowMillis - lastProbeAtMillis >= interval
+    }
+}
+
 @MainActor
 @Observable
 final class AppRuntime {
@@ -148,12 +178,11 @@ final class AppRuntime {
     private var updaterStatusPollInFlight = false
     private var updaterRequestGeneration = 0
     private var pendingHelperSnapshot: HelperStatusSnapshot?
-    private var ticks = 0
+    private var lastRuntimeRefreshAtMillis: Int64 = 0
+    private var lastHelperProbeAtMillis: Int64 = 0
 
     /// 每秒一次的心跳间隔。
     static let tickInterval: TimeInterval = 1
-    /// 每五次心跳刷新一次 helper 状态。
-    static let helperRefreshTicks = 5
     /// 启动后 60 秒做第一次自动更新检查。
     /// 前 30 秒留给菜单栏、首屏和系统适配器完成初始化。
     static let firstUpdateCheckDelay: TimeInterval = 60
@@ -648,6 +677,8 @@ final class AppRuntime {
         }
         clipboard.applyConfiguration()
 
+        lastRuntimeRefreshAtMillis = 0
+        lastHelperProbeAtMillis = 0
         tickTimer = Timer.scheduledTimer(withTimeInterval: Self.tickInterval, repeats: true) { _ in
             MainActor.assumeIsolated { self.tick() }
         }
@@ -675,18 +706,34 @@ final class AppRuntime {
         clipboard.stop()
         powerRuntime.stop()
         pendingHelperSnapshot = nil
+        lastRuntimeRefreshAtMillis = 0
+        lastHelperProbeAtMillis = 0
         monitorHistorySampler.stop()
         agentExternalService?.stop()
         engine.stop()
     }
 
     private func tick() {
-        guard engine.tick(nowMillis: AppRuntime.nowMillis()) else { return }
-        powerRuntime.refresh()
-        ticks += 1
-        syncState()
+        let now = AppRuntime.nowMillis()
+        let fastRefresh = requiresFastRuntimeRefresh
+        if AppRuntimeTickPolicy.shouldRefreshRuntime(
+            nowMillis: now,
+            lastRefreshAtMillis: lastRuntimeRefreshAtMillis,
+            requiresFastRefresh: fastRefresh
+        ) {
+            lastRuntimeRefreshAtMillis = now
+            if engine.tick(nowMillis: now) {
+                powerRuntime.refresh()
+                syncState()
+            }
+        }
         applyPendingHelperSnapshotIfNeeded()
-        if ticks % Self.helperRefreshTicks == 0 {
+        if AppRuntimeTickPolicy.shouldProbeHelper(
+            nowMillis: now,
+            lastProbeAtMillis: lastHelperProbeAtMillis,
+            requiresFastRefresh: fastRefresh
+        ) {
+            lastHelperProbeAtMillis = now
             // 心跳里不等待：缓存立即返回，真实探测在后台执行。
             if let helperMonitor {
                 helperMonitor.requestProbe()
@@ -694,6 +741,14 @@ final class AppRuntime {
                 Task { @MainActor in await refreshHelperStatus() }
             }
         }
+    }
+
+    /// 只有存在需要秒级收束的状态时才跑完整心跳；稳定状态每三十秒校准一次。
+    private var requiresFastRuntimeRefresh: Bool {
+        appState.idleCancelRemainingSeconds != nil ||
+            appState.lidCancelRemainingSeconds != nil ||
+            !appState.lidSleepAvailable ||
+            powerRuntime.hasManualSession
     }
 
     // MARK: - 设置动作。
