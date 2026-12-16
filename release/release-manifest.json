@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
-  "productVersion": "0.6.0",
-  "clientVersion": "0.6.0-internal.37",
-  "buildNumber": 37,
+  "productVersion": "0.7.0",
+  "clientVersion": "0.7.0-internal.38",
+  "buildNumber": 38,
   "channel": "internal",
   "helperProtocolVersion": 10
 }
