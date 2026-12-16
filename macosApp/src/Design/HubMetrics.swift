@@ -91,14 +91,14 @@ enum HubMetrics {
     static let homeEntryHeight: CGFloat = 30
 
     /// 搜索框。
-    static let searchFieldWidth: CGFloat = 190
+    static let searchFieldWidth: CGFloat = 230
     static let searchFieldHeight: CGFloat = 30
 
     /// 一条页签的高度。选中滑块也用它。
     static let tabHeight: CGFloat = 30
 
-    /// 一条页签的固定宽度。文字超长时截断，不能把选中背景撑开。
-    static let tabWidth: CGFloat = 72
+    /// 一条页签的固定宽度。容得下默认标题，选中背景仍不会随内容抖动。
+    static let tabWidth: CGFloat = 84
 
     /// 页签之间的间距。
     static let tabGap: CGFloat = 4

@@ -1552,7 +1552,7 @@ private struct MonitorPowerDetailSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(MacTheme.textSecondary)
                 .lineLimit(1)
             content
@@ -1573,15 +1573,15 @@ private struct MonitorPowerDetailRow: View {
     var body: some View {
         HStack(spacing: MacTheme.space2) {
             Image(systemName: symbol)
-                .font(.system(size: 8, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(color)
                 .frame(width: 12)
             Text(label)
-                .font(.system(size: 9, weight: .medium))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(MacTheme.textSecondary)
             Spacer(minLength: 4)
             Text(value)
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(color)
                 .monospacedDigit()
         }
@@ -1619,7 +1619,7 @@ struct MonitorDetailRows: View {
                 }
             }
         }
-        .font(.system(size: 9, weight: .medium))
+        .font(.system(size: 11, weight: .medium))
     }
 }
 
@@ -1647,7 +1647,7 @@ private struct MonitorGaugeCard: View {
                     MonitorRing(fraction: fraction, accent: accent, value: value)
                     VStack(alignment: .leading, spacing: MacTheme.space1) {
                         Text(ContractCopy.copyMonitorUsage.text(for: language))
-                            .font(.system(size: 9, weight: .medium))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(MacTheme.textSecondary)
                         MonitorSparkline(values: history, accent: accent)
                             .frame(height: 58)
@@ -1706,7 +1706,7 @@ private struct MonitorNetworkCard: View {
                         .foregroundStyle(MacTheme.textPrimary)
                         .lineLimit(1)
                 }
-                .font(.system(size: 9, weight: .medium))
+                .font(.system(size: 11, weight: .medium))
             }
         }
     }
@@ -1715,14 +1715,14 @@ private struct MonitorNetworkCard: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 3) {
                 Image(systemName: symbol)
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(color)
                 Text(title)
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(MacTheme.textSecondary)
             }
             Text(value)
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
                 .foregroundStyle(MacTheme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
@@ -1764,16 +1764,16 @@ struct MonitorCardShell<Content: View>: View {
         VStack(alignment: .leading, spacing: MacTheme.space2) {
             HStack(spacing: MacTheme.space2) {
                 Image(systemName: kind.symbolName)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(accent)
                     .frame(width: 16, height: 16)
                 Text(kind.title.text(for: language))
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(MacTheme.textPrimary)
                 Spacer(minLength: MacTheme.space1)
                 if let statusIndicator {
                     Image(systemName: statusIndicator.symbolName)
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(statusIndicator.color)
                         .frame(width: 12, height: 12)
                         .background(statusIndicator.color.opacity(0.12), in: Circle())
@@ -1792,7 +1792,13 @@ struct MonitorCardShell<Content: View>: View {
         }
         .padding(MacTheme.space3)
         .frame(maxWidth: .infinity).frame(height: HubMetrics.monitorCardHeight, alignment: .topLeading)
-        .background(cardBackground, in: shape)
+        .background {
+            ZStack {
+                MacTheme.surface.opacity(0.88)
+                cardBackground
+            }
+            .clipShape(shape)
+        }
         .glassSurface(cornerRadius: MacTheme.cardRadius, interactive: glassInteractive)
         .overlay(shape.strokeBorder(accent.opacity(0.22), lineWidth: 1))
         .accessibilityElement(children: combinesAccessibility ? .combine : .contain)
@@ -1806,9 +1812,9 @@ struct MonitorCardShell<Content: View>: View {
     private var cardBackground: LinearGradient {
         LinearGradient(
             colors: [
-                accent.opacity(0.22),
-                accent.opacity(0.08),
-                MacTheme.surface.opacity(0.62),
+                accent.opacity(0.14),
+                accent.opacity(0.05),
+                Color.clear,
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
@@ -1846,7 +1852,7 @@ struct MonitorRing: View {
                     .animation(.easeOut(duration: 0.28), value: clampedFraction)
             }
             Text(value)
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
                 .foregroundStyle(MacTheme.textPrimary)
                 .minimumScaleFactor(0.7)
         }

@@ -143,6 +143,74 @@ final class NotchShellControllerTests: XCTestCase {
         XCTAssertEqual(controller.state, .active, "指针不动时不应再次触发展开/收起")
     }
 
+    // MARK: - 顶部热区意图与重复触发
+
+    func testQuickHotZonePassDoesNotOpenTheHub() throws {
+        let screen = try XCTUnwrap(NSScreen.main)
+        let hotZone = ScreenGeometry(screen: screen).hotZoneRect
+        var pointer = CGPoint(x: hotZone.midX, y: hotZone.minY - 20)
+        let controller = NotchShellController(pointerLocation: { pointer })
+        controller.start()
+        defer { controller.stop() }
+
+        pointer = CGPoint(x: hotZone.midX, y: hotZone.midY)
+        controller.pointerEnteredHotZone()
+        XCTAssertEqual(controller.state, .hidden)
+
+        pointer = CGPoint(x: hotZone.midX, y: hotZone.minY - 20)
+        controller.pointerExitedHotZone()
+        RunLoop.current.run(until: Date().addingTimeInterval(HubMotion.hotZoneIntentDelay + 0.1))
+
+        XCTAssertEqual(controller.state, .hidden, "时间盒内离开应视为误触")
+        XCTAssertFalse(controller.isHubPanelOnScreen)
+    }
+
+    func testHotZoneDwellOpensTheHubOnce() throws {
+        let screen = try XCTUnwrap(NSScreen.main)
+        let hotZone = ScreenGeometry(screen: screen).hotZoneRect
+        var pointer = CGPoint(x: hotZone.midX, y: hotZone.minY - 20)
+        let controller = NotchShellController(pointerLocation: { pointer })
+        controller.start()
+        defer { controller.stop() }
+
+        pointer = CGPoint(x: hotZone.midX, y: hotZone.midY)
+        for _ in 0 ..< 8 {
+            controller.pointerEnteredHotZone()
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(HubMotion.hotZoneIntentDelay * 0.5))
+        XCTAssertEqual(controller.state, .hidden, "时间盒结束前不能展开")
+
+        waitUntil("连续停留后应该只展开一次") { controller.state == .active }
+        RunLoop.current.run(until: Date().addingTimeInterval(HubMotion.hotZoneIntentDelay + 0.1))
+        XCTAssertEqual(controller.state, .active)
+        XCTAssertTrue(controller.isHubPanelOnScreen)
+    }
+
+    func testCollapseWhilePointerStaysInHotZoneRequiresAnExitBeforeReopen() throws {
+        let screen = try XCTUnwrap(NSScreen.main)
+        let hotZone = ScreenGeometry(screen: screen).hotZoneRect
+        var pointer = CGPoint(x: hotZone.midX, y: hotZone.midY)
+        let controller = NotchShellController(pointerLocation: { pointer })
+        controller.start()
+        defer { controller.stop() }
+
+        controller.show()
+        waitUntil("显式打开后应该进入 ACTIVE") { controller.state == .active }
+        controller.requestCollapse()
+        waitUntil("收起后应该回到 HIDDEN") { controller.state == .hidden }
+
+        controller.pointerEnteredHotZone()
+        RunLoop.current.run(until: Date().addingTimeInterval(HubMotion.hotZoneIntentDelay + 0.1))
+        XCTAssertEqual(controller.state, .hidden, "指针没离开过热区时不能重复展开")
+
+        pointer = CGPoint(x: hotZone.midX, y: hotZone.minY - 20)
+        controller.pointerExitedHotZone()
+        pointer = CGPoint(x: hotZone.midX, y: hotZone.midY)
+        controller.pointerEnteredHotZone()
+        waitUntil("真正重新进入后应该只展开一次") { controller.state == .active }
+        XCTAssertTrue(controller.isHubPanelOnScreen)
+    }
+
     /// 页签和编辑模式只改变内容，不改变固定外壳。
     func testPaneAndEditingChangesKeepThePanelFrame() throws {
         let controller = try controllerWithPointerInsideHub()
