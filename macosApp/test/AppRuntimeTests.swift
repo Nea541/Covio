@@ -33,6 +33,61 @@ final class AppRuntimeTests: XCTestCase {
 
     private var configFile: URL { directory.appendingPathComponent("config.json") }
 
+    func testTickPolicyRunsImmediatelyBeforeTheFirstRefresh() {
+        XCTAssertTrue(AppRuntimeTickPolicy.shouldRefreshRuntime(
+            nowMillis: 1_000,
+            lastRefreshAtMillis: 0,
+            requiresFastRefresh: false
+        ))
+    }
+
+    func testTickPolicyCoalescesStableRuntimeWorkForThirtySeconds() {
+        XCTAssertFalse(AppRuntimeTickPolicy.shouldRefreshRuntime(
+            nowMillis: 30_999,
+            lastRefreshAtMillis: 1_000,
+            requiresFastRefresh: false
+        ))
+        XCTAssertTrue(AppRuntimeTickPolicy.shouldRefreshRuntime(
+            nowMillis: 31_000,
+            lastRefreshAtMillis: 1_000,
+            requiresFastRefresh: false
+        ))
+    }
+
+    func testTickPolicyKeepsCountdownsAndActiveLidHoldsAtOneSecond() {
+        XCTAssertTrue(AppRuntimeTickPolicy.shouldRefreshRuntime(
+            nowMillis: 2_000,
+            lastRefreshAtMillis: 1_000,
+            requiresFastRefresh: true
+        ))
+    }
+
+    func testHelperProbeBacksOffWhileRuntimeIsStable() {
+        XCTAssertFalse(AppRuntimeTickPolicy.shouldProbeHelper(
+            nowMillis: 30_999,
+            lastProbeAtMillis: 1_000,
+            requiresFastRefresh: false
+        ))
+        XCTAssertTrue(AppRuntimeTickPolicy.shouldProbeHelper(
+            nowMillis: 31_000,
+            lastProbeAtMillis: 1_000,
+            requiresFastRefresh: false
+        ))
+    }
+
+    func testHelperProbeStaysFrequentForActiveHolds() {
+        XCTAssertFalse(AppRuntimeTickPolicy.shouldProbeHelper(
+            nowMillis: 5_999,
+            lastProbeAtMillis: 1_000,
+            requiresFastRefresh: true
+        ))
+        XCTAssertTrue(AppRuntimeTickPolicy.shouldProbeHelper(
+            nowMillis: 6_000,
+            lastProbeAtMillis: 1_000,
+            requiresFastRefresh: true
+        ))
+    }
+
     /// 建一个运行时。端口全用假的，不碰真实系统。
     ///
     /// `engineStarted` 为假时心跳不启动。只有需要 helper 状态的用例才启动它。
