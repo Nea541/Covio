@@ -23,8 +23,17 @@ struct MonitorHistorySystemContext: Equatable, Sendable {
 }
 
 enum MonitorHistorySystemInfo {
-    static func current() -> MonitorHistorySystemContext {
-        let boot = readBootTime()
+    private struct DeviceMetadata: Sendable {
+        let osVersion: String
+        let osBuild: String
+        let model: String
+        let chip: String
+        let memoryBytes: UInt64
+        let diskTotalBytes: UInt64
+    }
+
+    /// 设备静态信息在一次进程生命周期内不变，采样时只读取开机身份。
+    private static let deviceMetadata: DeviceMetadata = {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let osVersion = [
             version.majorVersion,
@@ -33,17 +42,29 @@ enum MonitorHistorySystemInfo {
         ].map(String.init).joined(separator: ".")
         let diskBytes = (try? FileManager.default.attributesOfFileSystem(forPath: "/"))?[.systemSize]
             as? NSNumber
-        return MonitorHistorySystemContext(
-            bootID: "boot-\(boot.seconds)-\(boot.microseconds)",
-            bootStartedAt: Date(
-                timeIntervalSince1970: Double(boot.seconds) + Double(boot.microseconds) / 1_000_000
-            ),
+        return DeviceMetadata(
             osVersion: osVersion,
             osBuild: readStringSysctl("kern.osversion") ?? "",
             model: readStringSysctl("hw.model") ?? "",
             chip: readStringSysctl("machdep.cpu.brand_string") ?? "",
             memoryBytes: readUInt64Sysctl("hw.memsize") ?? 0,
             diskTotalBytes: diskBytes?.uint64Value ?? 0
+        )
+    }()
+
+    static func current() -> MonitorHistorySystemContext {
+        let boot = readBootTime()
+        return MonitorHistorySystemContext(
+            bootID: "boot-\(boot.seconds)-\(boot.microseconds)",
+            bootStartedAt: Date(
+                timeIntervalSince1970: Double(boot.seconds) + Double(boot.microseconds) / 1_000_000
+            ),
+            osVersion: deviceMetadata.osVersion,
+            osBuild: deviceMetadata.osBuild,
+            model: deviceMetadata.model,
+            chip: deviceMetadata.chip,
+            memoryBytes: deviceMetadata.memoryBytes,
+            diskTotalBytes: deviceMetadata.diskTotalBytes
         )
     }
 
