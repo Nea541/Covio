@@ -1,32 +1,20 @@
 # Covio 0.7.0-internal.38
 
 Covio 0.7.0-internal.38 是内测版。
-本版建立 macOS、Windows 和 iOS 共用的内部测试 Release 身份。
-本版增加 macOS 和 iOS 的二维码配对、发送、接收和设备信息入口。
-本版增加 Rust iroh 单文件传输和目录快照传输。
 本版统一 macOS 设置结构，并把屏幕与电源控制收敛到一个入口。
 本版修复充电上限附近的主动放电反复触发。
-三个平台继续使用 Rust core 与平台原生 UI。
-macOS 使用 SwiftUI 和 AppKit。
-Windows 使用 Compose Multiplatform。
-iOS 使用 SwiftUI。
+本版仅交付 macOS App，使用 SwiftUI 与 AppKit。
 本版不用于公开分发。
 
 ## 系统要求
 
 - macOS 26 或更高版本。
 - Apple Silicon Mac（arm64）。
-- Windows 11 x64。
-- iOS 17 或更高版本。
-- 已登记到 Apple 开发团队的 iPhone。
 
 ## 安装包
 
-本版同时提供 macOS、Windows 和 iOS 制品。
-macOS 包含默认瘦身 DMG、事务安装 PKG 和 App ZIP。
-Windows 包含 Compose 便携 ZIP 和 MSI。
-iOS 包含已签名的 arm64 IPA。
-三个平台使用同一个 `clientVersion`、`buildNumber` 和 Git commit。
+本版只提供 macOS 制品：默认瘦身 DMG、事务安装 PKG、App ZIP 和自动更新 ZIP。
+所有制品使用同一个 `clientVersion`、`buildNumber` 和 Git commit。
 默认包不包含模型权重。
 模型在用户确认后下载、校验并登记。
 本版不构建离线模型 DMG。
@@ -62,20 +50,6 @@ iOS 包含已签名的 arm64 IPA。
 4. 打开 `Covio.app`。
 5. 打开设置，确认独立设置窗口和 Dock 图标。
 
-### Windows
-
-1. 下载 `Covio-0.7.0-internal.38-windows-x64-portable.zip` 或 `Covio-0.7.0-internal.38-windows-x64.msi`。
-2. 解压 ZIP 后运行 `Covio.exe`，或打开 MSI。
-3. 启动 Covio。
-4. 打开 Devices，确认版本为 `0.7.0-internal.38`。
-
-### iOS
-
-1. 下载 `Covio-0.7.0-internal.38-ios-arm64.ipa`。
-2. 使用 Apple Configurator 或 Xcode 的 Devices 窗口安装到已登记 iPhone。
-3. 打开 Covio。
-4. 打开 Devices，确认版本为 `0.7.0-internal.38`。
-
 **警告：** 此构建使用本地签名。
 macOS Gatekeeper 可能阻止此构建。
 请到“隐私与安全性”允许应用，或清除隔离属性：
@@ -86,7 +60,7 @@ xattr -dr com.apple.quarantine /Applications/Covio.app
 
 ## 内测说明
 
-- 使用测试 Mac 或测试 Windows 11 设备。
+- 使用测试 Mac。
 - 风扇控制会写入 SMC 值，并需要全局特权 helper。
 - 首次打开风扇控制后检查 Liquid Glass、预设切换和节点拖动。
 - 合盖保持会增加电池消耗。
@@ -97,7 +71,6 @@ xattr -dr com.apple.quarantine /Applications/Covio.app
 
 - 离线模型 DMG。
 - Developer ID 签名。
-- Windows Authenticode 签名。
 - Apple 公证。
 - 公开分发。
 - Intel 或 Universal 2 构建。

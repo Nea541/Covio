@@ -89,9 +89,7 @@ See [Windows Compose host](docs/design/windows-compose-host.md).
 
 Covio is under internal test.
 Covio 0.7.0-internal.38 is the current internal build.
-The unified internal release includes macOS, Windows Compose and iOS artifacts.
-iOS installation requires an Apple-signed IPA and a registered iPhone.
-See [Local iOS validation](docs/process/ios-validation.md) for signing, installation and verification steps.
+The internal release is macOS-only and includes the signed DMG, PKG, app ZIP, updater ZIP and checksums. iOS and Windows artifacts are not release requirements.
 The macOS build requires macOS 26 or later on Apple Silicon.
 The Windows build supports Windows 11 x64.
 The default installer does not contain model weights.
@@ -643,9 +641,8 @@ Publish the verified Draft with:
 bash scripts/publish-release.sh v<clientVersion>
 ```
 
-Internal Drafts now require one macOS, Windows Compose and signed iOS package from the same commit.
-`scripts/covio release draft` downloads the Windows CI artifact and builds the iOS device IPA locally.
-Set `COVIO_IOS_TEAM_ID` before the release command.
+Internal Drafts contain only the macOS artifacts built from `main`.
+`scripts/covio release draft` builds and verifies the DMG, PKG, app ZIP and updater ZIP locally.
 The verification step fails when a platform artifact is missing or its commit differs.
 
 CI runs the Windows package job for installer or release inputs, release branches, and manual runs.

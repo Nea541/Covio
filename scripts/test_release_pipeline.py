@@ -228,19 +228,17 @@ class ReleasePipelineTests(unittest.TestCase):
             self.assertIn("Covio-Offline-1.2.3-internal.4.dmg", checksums)
             pipeline.verify_checksums(root, "1.2.3-internal.4")
 
-    def test_unified_platform_assets_are_included_in_checksums(self):
+    def test_macos_release_does_not_include_ios_or_windows_assets(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
-            self._write_release_assets(root, unified=True)
+            self._write_release_assets(root, unified=False)
             names = pipeline.release_asset_names(root, "1.2.3-internal.4")
-            self.assertIn("ios-package.json", names)
-            self.assertIn("Covio-1.2.3-internal.4-ios-arm64.ipa", names)
-            self.assertIn("compose-package.json", names)
-            self.assertIn("Covio-1.2.3-internal.4-windows-x64-portable.zip", names)
-            self.assertIn("Covio-1.2.3-internal.4-windows-x64.msi", names)
             checksums = pipeline.write_checksums(root, "1.2.3-internal.4").read_text(encoding="utf-8")
-            self.assertIn("Covio-1.2.3-internal.4-ios-arm64.ipa", checksums)
-            pipeline.verify_checksums(root, "1.2.3-internal.4")
+
+            self.assertNotIn("ios-package.json", names)
+            self.assertNotIn("compose-package.json", names)
+            self.assertNotIn("-ios-arm64.ipa", checksums)
+            self.assertNotIn("-windows-x64", checksums)
 
     def test_model_metadata_mismatch_is_rejected(self):
         manifest = {
