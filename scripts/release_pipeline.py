@@ -676,9 +676,10 @@ def verify_release(
         actual_helper_hash = sha256_file(helper)
         artifact_path = directory / "release-manifest.json"
         artifact = release.verify_artifact(artifact_path, helper, root, source)
-        if require_unified and artifact.get("requiredPlatforms") != list(release.UNIFIED_RELEASE_PLATFORMS):
+        required_platforms = artifact.get("requiredPlatforms")
+        if require_unified and required_platforms not in (None, ["macos"]):
             raise ReleaseVerificationError(
-                "internal release manifest must require macOS, Windows and iOS artifacts"
+                "internal release only accepts the macOS artifact set"
             )
         bundled_manifest = release.verify_bundle_manifest(
             app / "Contents" / "Resources" / "release-manifest.json",

@@ -30,7 +30,6 @@ VERSION="$(python3 -I "$ROOT/scripts/release_manifest.py" value clientVersion)"
 CHANNEL="$(python3 -I "$ROOT/scripts/release_manifest.py" value channel)"
 TAG="$(python3 -I "$PIPELINE" tag --root "$ROOT")"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
-WINDOWS_PACKAGE_DIR="${COVIO_WINDOWS_COMPOSE_PACKAGE_DIR:-$ROOT/build/windows-compose-package}"
 VERIFY_SIGN_ARGS=()
 VERIFY_UNIFIED_ARGS=()
 if [[ "$CHANNEL" == "internal" ]]; then
@@ -45,16 +44,11 @@ CHECKSUMS="$DIST/checksums.txt"
 EVIDENCE="$DIST/release-evidence.json"
 NOTES="$DIST/release-notes.generated.md"
 OPERATION="$DIST/release-operation.json"
-IOS_METADATA="$DIST/ios-package.json"
-WINDOWS_METADATA="$DIST/compose-package.json"
 
 if [[ "$SKIP_PACKAGE" -ne 1 ]]; then
   bash "$ROOT/scripts/package-macos-swift.sh"
   if [[ "$WITH_OFFLINE" -eq 1 ]]; then
     bash "$ROOT/scripts/package-macos-offline-swift.sh"
-  fi
-  if [[ "${COVIO_IOS_PACKAGE_SKIP:-0}" != "1" ]]; then
-    bash "$ROOT/scripts/package-ios-swift.sh"
   fi
 fi
 
@@ -75,50 +69,6 @@ PY
 if [[ "$WITH_OFFLINE" -eq 1 && -z "$OFFLINE_NAME" ]]; then
   printf 'Offline packaging did not record an offline installer.\n' >&2
   exit 1
-fi
-
-stage_windows_package() {
-  if [[ ! -f "$WINDOWS_PACKAGE_DIR/compose-package.json" ]]; then
-    printf 'Missing Windows Compose package metadata: %s\n' "$WINDOWS_PACKAGE_DIR/compose-package.json" >&2
-    printf 'Download the Windows package CI artifact or set COVIO_WINDOWS_COMPOSE_PACKAGE_DIR.\n' >&2
-    exit 1
-  fi
-  python3 -I - "$WINDOWS_PACKAGE_DIR" "$DIST" <<'PY'
-import json
-import pathlib
-import shutil
-import sys
-
-source = pathlib.Path(sys.argv[1])
-destination = pathlib.Path(sys.argv[2])
-metadata = json.loads((source / "compose-package.json").read_text(encoding="utf-8"))
-artifacts = metadata.get("artifacts")
-if not isinstance(artifacts, dict):
-    raise SystemExit("compose-package.json has no artifacts object")
-for kind in ("portable", "msi"):
-    record = artifacts.get(kind)
-    if not isinstance(record, dict) or not isinstance(record.get("name"), str):
-        raise SystemExit(f"compose-package.json has no {kind} artifact")
-    artifact = source / record["name"]
-    if not artifact.is_file():
-        raise SystemExit(f"missing Windows artifact: {artifact}")
-    shutil.copy2(artifact, destination / artifact.name)
-shutil.copy2(source / "compose-package.json", destination / "compose-package.json")
-PY
-}
-
-if [[ "$CHANNEL" == "internal" ]]; then
-  if [[ ! -f "$IOS_METADATA" ]]; then
-    printf 'Missing iOS package metadata: %s\n' "$IOS_METADATA" >&2
-    printf 'Run bash scripts/package-ios-swift.sh with an Apple signing identity.\n' >&2
-    exit 1
-  fi
-  stage_windows_package
-  python3 -I "$ROOT/scripts/release_manifest.py" attach-platforms \
-    "$MANIFEST" \
-    --helper "$APP_BUNDLE/Contents/MacOS/CovioHelper" \
-    --ios-package "$IOS_METADATA" \
-    --windows-package "$WINDOWS_METADATA"
 fi
 
 if [[ "$CHANNEL" == "internal" ]]; then
