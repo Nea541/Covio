@@ -417,13 +417,14 @@ enum MonitorSnapshotRenderer {
             }
         }
         let dark = (environment["COVIO_FORCE_APPEARANCE"] ?? environment["AppleInterfaceStyle"])?.lowercased() == "dark"
-        let model = PowerPreviewModel()
-        model.chargeLimitPercent = 45
-        model.observation.batteryPercent = snapshot.power?.batteryPercent.map { Int32($0) }
+        let model = environment["COVIO_MONITOR_FIXTURE"] == nil ? nil : PowerPreviewModel()
+        model?.chargeLimitPercent = 45
+        model?.observation.batteryPercent = snapshot.power?.batteryPercent.map { Int32($0) }
+        let language = AppLanguage(rawValue: environment["COVIO_POWER_PREVIEW_LANGUAGE"] ?? "")
         return await MonitorFanPreviewSnapshot.write(
             MonitorPreviewRoot(
                 snapshot: snapshot, history: history, powerHistory: powerHistory,
-                runsSampling: false, powerModel: model, language: model.language
+                runsSampling: false, powerModel: model, language: language ?? .simplifiedChinese
             )
             .environment(\.colorScheme, dark ? .dark : .light),
             size: CGSize(width: HubMetrics.panelWidth, height: HubMetrics.monitorBodyHeight + 2 * HubMetrics.panelPadding),

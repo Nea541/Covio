@@ -101,8 +101,7 @@ struct MonitorDisplayCard: View {
                 Spacer(minLength: 0)
                 MonitorDetailRows(details: [
                     MonitorDetail(ContractCopy.copyPowerStatusExternalDisplay.text(for: language), externalDisplayText),
-                    MonitorDetail(ContractCopy.copyMonitorDisplayResolution.text(for: language),
-                                  [resolutionText, refreshRateText].joined(separator: "  ·  "))
+                    displayMode
                 ])
             }
         }
@@ -210,18 +209,19 @@ struct MonitorDisplayCard: View {
             : String(count)
     }
 
-    private var resolutionText: String {
-        guard let width = display.pixelWidth, let height = display.pixelHeight else {
-            return ContractCopy.copyMonitorUnavailable.text(for: language)
+    private var displayMode: MonitorDetail {
+        let resolutionLabel = ContractCopy.copyMonitorDisplayResolution.text(for: language)
+        let rate = display.refreshRate.flatMap { hz in
+            hz.isFinite && hz > 0 ? String(format: "%.0f Hz", hz) : nil
         }
-        return "\(width) × \(height)"
-    }
-
-    private var refreshRateText: String {
-        guard let refreshRate = display.refreshRate, refreshRate.isFinite else {
-            return ContractCopy.copyMonitorUnavailable.text(for: language)
+        if let width = display.pixelWidth, let height = display.pixelHeight, width > 0, height > 0 {
+            let pixels = "\(width) × \(height)"
+            return MonitorDetail(resolutionLabel, pixels + (rate.map { "  ·  " + $0 } ?? ""))
         }
-        return String(format: "%.0f Hz", refreshRate)
+        if let rate {
+            return MonitorDetail(ContractCopy.copyMonitorDisplayRefreshRate.text(for: language), rate)
+        }
+        return MonitorDetail(resolutionLabel, ContractCopy.copyMonitorUnavailable.text(for: language))
     }
 
     private var actionText: String {
@@ -238,7 +238,7 @@ struct MonitorDisplayCard: View {
             "\(ContractCopy.copyMonitorDisplayBrightness.text(for: language)) \(brightnessText)",
             "\(ContractCopy.copyMonitorDisplayPower.text(for: language)) \(powerText)",
             "\(ContractCopy.copyPowerStatusExternalDisplay.text(for: language)) \(externalDisplayText)",
-            resolutionText, refreshRateText,
+            displayMode.label, displayMode.value,
         ].joined(separator: ", ")
     }
 
