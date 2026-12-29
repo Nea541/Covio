@@ -340,7 +340,7 @@ struct MonitorFanPopover: View {
         } else if advancedExpanded {
             preferred = 660
         } else if model.configuration.selectedPreset == .manual {
-            preferred = 560
+            preferred = 660
         } else {
             preferred = 660
         }

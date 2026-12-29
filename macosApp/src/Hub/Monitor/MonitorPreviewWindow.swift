@@ -651,7 +651,7 @@ struct MonitorFanPreviewRoot: View {
             return 440
         }
         if scenario == "manual-sync" {
-            return 560
+            return 660
         }
         if scenario == "sensors" || scenario == "temperature-rules-advanced" {
             return 660
