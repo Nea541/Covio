@@ -193,6 +193,12 @@ CPU、GPU、内存、磁盘和网络使用 `MonitorGaugeCard` 或 `MonitorNetwor
 最后一个浮层关闭后，工作台恢复普通收起规则。
 所有可点击控件命中区不小于 20 点；popover 关闭按钮为 `28 × 28` 点。
 
+### 浮层表单
+
+屏幕、电源和风扇的编辑与只读详情共用 `MonitorPopoverHeader` 和 `MonitorPopoverForm`。固定标题与可滚动的系统分组表单之间使用一条分隔线。标题仅在有传感器摘要、供电来源或显示器状态等上下文时提供副标题。关闭按钮提供帮助提示和辅助功能标签，支持 `Esc`。关闭操作不会提交尚未应用的充电上限。
+
+遵循 [Apple HIG 的 Popovers 指南](https://developer.apple.com/design/human-interface-guidelines/popovers)，保持任务集中，沿用系统浮层与已有关闭路径。表单使用 [SwiftUI Form](https://developer.apple.com/documentation/swiftui/form) 提供的原生行和分组，不再额外绘制内容卡片。
+
 ## 8. 不可用状态
 
 CPU、GPU、内存、磁盘和网络读取失败时显示不可用卡。

@@ -26,9 +26,9 @@ struct MonitorPopoverHeader: View {
     let onClose: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: MacTheme.space2) {
+        HStack(spacing: MacTheme.space2) {
             Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
+                .font(.title3.weight(.medium))
                 .foregroundStyle(tint)
                 .frame(width: 20, height: 20)
                 .accessibilityHidden(true)
@@ -50,17 +50,32 @@ struct MonitorPopoverHeader: View {
 
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(.caption.weight(.semibold))
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
+                    .font(.callout.weight(.medium))
+                    .frame(width: 14, height: 14)
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(MacTheme.textSecondary)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .frame(width: 28, height: 28)
+            .keyboardShortcut(.cancelAction)
+            .help(closeLabel)
             .accessibilityLabel(closeLabel)
         }
-        .padding(.horizontal, MacTheme.space4)
-        .padding(.top, MacTheme.space3)
-        .padding(.bottom, MacTheme.space2)
+        .padding(.horizontal, MacTheme.space5)
+        .padding(.vertical, MacTheme.space3)
+        Divider()
+    }
+}
+
+/// Keep system group backgrounds and row separators inside the native popover.
+struct MonitorPopoverForm<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        Form { content() }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .scrollIndicators(.automatic)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 

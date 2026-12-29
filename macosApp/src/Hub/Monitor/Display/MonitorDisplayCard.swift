@@ -324,7 +324,7 @@ private struct MonitorDisplayDetailPanel: View {
                 onClose: onClose
             )
 
-            Form {
+            MonitorPopoverForm {
                 Section {
                     LabeledContent(ContractCopy.copyMonitorDisplayBrightness.text(for: language)) {
                         Text(brightnessText)
@@ -356,10 +356,6 @@ private struct MonitorDisplayDetailPanel: View {
                     }
                 }
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .scrollIndicators(.automatic)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(
             width: MonitorPopoverMetrics.width,

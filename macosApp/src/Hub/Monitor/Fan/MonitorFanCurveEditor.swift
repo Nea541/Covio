@@ -76,27 +76,6 @@ struct MonitorFanCurveEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: MacTheme.space2) {
-                Text(ContractCopy.copyMonitorFanPresetCurve.text(for: language))
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(MacTheme.textPrimary)
-                Spacer(minLength: MacTheme.space2)
-                if isCustomized {
-                    Button {
-                        onReset()
-                        syncDraft()
-                    } label: {
-                        Label(
-                            ContractCopy.copyMonitorFanResetPreset.text(for: language),
-                            systemImage: "arrow.counterclockwise"
-                        )
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(busy)
-                }
-            }
-
             chartWithInteraction
             nodeToolbar
             legend
@@ -315,6 +294,23 @@ struct MonitorFanCurveEditor: View {
             .help(ContractCopy.copyMonitorFanDeletePoint.text(for: language))
             .accessibilityLabel(ContractCopy.copyMonitorFanDeletePoint.text(for: language))
             .disabled(busy || draftPoints.count <= 2)
+
+            if isCustomized {
+                Button {
+                    onReset()
+                    syncDraft()
+                } label: {
+                    Label(
+                        ContractCopy.copyMonitorFanResetPreset.text(for: language),
+                        systemImage: "arrow.counterclockwise"
+                    )
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help(ContractCopy.copyMonitorFanResetPreset.text(for: language))
+                .disabled(busy)
+            }
         }
     }
 

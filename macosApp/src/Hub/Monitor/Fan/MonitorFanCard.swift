@@ -357,7 +357,7 @@ struct MonitorFanPopover: View {
                 closeLabel: ContractCopy.copyMonitorReportClose.text(for: language),
                 onClose: onClose
             )
-            Form {
+            MonitorPopoverForm {
                 readingsSection
                 strategySection
                 if model.configuration.selectedPreset.isCurvePreset {
@@ -367,10 +367,6 @@ struct MonitorFanPopover: View {
                     manualSection
                 }
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .scrollIndicators(.automatic)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(width: MonitorPopoverMetrics.width, height: panelHeight)
         .tint(MonitorFanPresetStyle.accent)
@@ -397,20 +393,13 @@ struct MonitorFanPopover: View {
 
     private var readingsSection: some View {
         Section {
-            VStack(alignment: .leading, spacing: MacTheme.space2) {
-                ForEach(Array(reading.units.enumerated()), id: \.element.id) { offset, fan in
-                    if offset > 0 {
-                        Divider()
-                    }
-                    fanReadingRow(fan)
-                }
-                Divider()
-                LabeledContent(ContractCopy.copyMonitorFanControlTemperature.text(for: language)) {
-                    Text(MonitorFanFormat.temperature(controlTemperature))
-                        .monospacedDigit()
-                }
+            ForEach(reading.units) { fan in
+                fanReadingRow(fan)
             }
-            .padding(.vertical, 2)
+            LabeledContent(ContractCopy.copyMonitorFanControlTemperature.text(for: language)) {
+                Text(MonitorFanFormat.temperature(controlTemperature))
+                    .monospacedDigit()
+            }
         } footer: {
             if let helperNoticeMessage {
                 MonitorFormNotice(message: helperNoticeMessage, kind: .warning)
@@ -422,29 +411,30 @@ struct MonitorFanPopover: View {
         let fraction = fan.usageFraction
         let percent = fraction.map(MonitorFormat.percent) ?? "—"
         let target = displayedTargetRPM(for: fan)
-        return VStack(alignment: .leading, spacing: 4) {
-            LabeledContent(fanDisplayName(fan)) {
-                Text("\(percent) · \(MonitorFanFormat.rpm(fan.rpm))")
-                    .foregroundStyle(MacTheme.textSecondary)
+        return HStack(spacing: MacTheme.space3) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(fanDisplayName(fan))
+                Text("\(ContractCopy.copyMonitorFanTarget.text(for: language)) \(MonitorFanFormat.targetRPM(target))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(MacTheme.textSecondary.opacity(0.16))
-                    Capsule()
-                        .fill(MonitorFanPresetStyle.accent)
-                        .frame(
-                            width: geometry.size.width * min(1, max(0, fraction ?? 0))
-                        )
-                }
+            .fixedSize(horizontal: true, vertical: false)
+
+            ProgressView(value: min(1, max(0, fraction ?? 0)))
+                .progressViewStyle(.linear)
+                .controlSize(.small)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(MonitorFanFormat.rpm(fan.rpm))
+                    .fontWeight(.medium)
+                Text(percent)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .frame(height: 4)
-            .accessibilityHidden(true)
-            Text("\(ContractCopy.copyMonitorFanTarget.text(for: language)) \(MonitorFanFormat.targetRPM(target))")
-                .font(.caption2)
-                .foregroundStyle(MacTheme.textSecondary)
-                .monospacedDigit()
+            .monospacedDigit()
+            .fixedSize()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(fanDisplayName(fan))
@@ -509,15 +499,21 @@ struct MonitorFanPopover: View {
 
     private var strategySection: some View {
         Section {
-            Picker(ContractCopy.copyMonitorFanStrategy.text(for: language), selection: strategyBinding) {
-                ForEach(visiblePresets, id: \.rawValue) { preset in
-                    Text(presetTitle(preset)).tag(preset)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: MacTheme.space2) {
+                    Text(ContractCopy.copyMonitorFanStrategy.text(for: language))
+                        .fixedSize()
+                        .accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    strategyPicker
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
                 }
+                strategyPicker
+                    .pickerStyle(.menu)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             .disabled(model.busy)
-            .accessibilityLabel(ContractCopy.copyMonitorFanStrategy.text(for: language))
 
             HStack(spacing: MacTheme.space2) {
                 Label(controlStatus.copy.text(for: language), systemImage: controlStatus.symbolName)
@@ -542,9 +538,6 @@ struct MonitorFanPopover: View {
                     .help(ContractCopy.copyMonitorFanTakeoverBody.text(for: language))
                 }
             }
-        } header: {
-            Text(ContractCopy.copyMonitorFanStrategy.text(for: language))
-                .accessibilityAddTraits(.isHeader)
         } footer: {
             VStack(alignment: .leading, spacing: MacTheme.space1) {
                 if model.configuration.selectedPreset == .system {
@@ -564,6 +557,16 @@ struct MonitorFanPopover: View {
                 }
             }
         }
+    }
+
+    private var strategyPicker: some View {
+        let title = ContractCopy.copyMonitorFanStrategy.text(for: language)
+        return Picker(title, selection: strategyBinding) {
+            ForEach(visiblePresets, id: \.rawValue) { preset in
+                Text(presetTitle(preset)).tag(preset)
+            }
+        }
+        .accessibilityLabel(title)
     }
 
     private var strategyBinding: Binding<MonitorFanPreset> {
@@ -736,7 +739,6 @@ struct MonitorFanPopover: View {
                     }
                 }
                 .toggleStyle(.switch)
-                .controlSize(.small)
                 .disabled(model.busy)
             }
 
@@ -768,10 +770,7 @@ struct MonitorFanPopover: View {
                 Spacer(minLength: 0)
             }
 
-            ForEach(Array(reading.units.enumerated()), id: \.element.id) { offset, fan in
-                if offset > 0 {
-                    Divider()
-                }
+            ForEach(reading.units) { fan in
                 manualFanRows(fan)
             }
         } header: {
@@ -830,26 +829,20 @@ struct MonitorFanPopover: View {
             .accessibilityLabel(fanName)
 
             if mode == .manual {
-                HStack(spacing: MacTheme.space2) {
-                    Slider(
-                        value: Binding(
-                            get: { model.configuration.manualRPM[String(fan.index)] ?? fan.minimumRPM },
-                            set: { model.setManualRPM($0, fanIndex: fan.index, reading: reading) }
-                        ),
-                        in: range,
-                        step: 50
-                    )
-                    .disabled(model.busy)
-                    .accessibilityLabel(
-                        "\(fanName) \(ContractCopy.copyMonitorFanManualRpm.text(for: language))"
-                    )
-                    .accessibilityValue(MonitorFanFormat.rpm(value))
-
-                    Text(MonitorFanFormat.rpm(value))
-                        .font(.callout).monospacedDigit()
-                        .foregroundStyle(MacTheme.textPrimary)
-                        .frame(width: 64, alignment: .trailing)
-                }
+                Slider(
+                    value: Binding(
+                        get: { model.configuration.manualRPM[String(fan.index)] ?? fan.minimumRPM },
+                        set: { model.setManualRPM($0, fanIndex: fan.index, reading: reading) }
+                    ),
+                    in: range,
+                    step: 50
+                )
+                .labelsHidden()
+                .disabled(model.busy)
+                .accessibilityLabel(
+                    "\(fanName) \(ContractCopy.copyMonitorFanManualRpm.text(for: language))"
+                )
+                .accessibilityValue(MonitorFanFormat.rpm(value))
             }
         }
         .padding(.vertical, 2)

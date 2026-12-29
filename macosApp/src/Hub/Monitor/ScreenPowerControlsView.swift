@@ -27,7 +27,6 @@ struct ScreenPowerControlPanel: View {
             MonitorPopoverHeader(
                 systemImage: "display.and.arrow.down",
                 title: ContractCopy.copyScreenPowerTitle.text(for: model.language),
-                subtitle: ContractCopy.copyScreenPowerSummary.text(for: model.language),
                 tint: MacTheme.brand,
                 closeLabel: ContractCopy.copyScreenPowerCloseControls.text(for: model.language),
                 onClose: onClose
@@ -70,7 +69,7 @@ struct ScreenPowerControlsContent: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            Form {
+            MonitorPopoverForm {
                 currentStateSection
                 if let chargeLimitModel = model as? any ChargeLimitControlModel,
                    (model.observation.hasBattery ?? true) {
@@ -84,13 +83,11 @@ struct ScreenPowerControlsContent: View {
                 lidClosedSection
                 historySection
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .scrollIndicators(.automatic)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .onAppear {
+            .onChange(of: initialTarget, initial: true) { previous, target in
+                // The first row is below the section header. Keep the natural top inset on entry.
+                guard target != .currentState || previous != target else { return }
                 DispatchQueue.main.async {
-                    proxy.scrollTo(initialTarget.rawValue, anchor: .top)
+                    proxy.scrollTo(target.rawValue, anchor: .top)
                 }
             }
         }
@@ -101,38 +98,31 @@ struct ScreenPowerControlsContent: View {
 
     private var currentStateSection: some View {
         Section {
-            Toggle(
-                ContractCopy.copyOverviewRulesMaster.text(for: language),
-                isOn: Binding(
-                    get: { model.powerConfig.enabled },
-                    set: { model.setPowerEnabled($0) }
-                )
-            )
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .help(ContractCopy.copyPowerDescriptionMaster.text(for: language))
-            .id(ScreenPowerControlTarget.currentState.rawValue)
-
-            HStack(alignment: .top, spacing: MacTheme.space2) {
-                Image(systemName: currentSymbol)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(currentTint)
-                    .frame(width: 20, height: 20)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(currentHeadline)
-                        .font(.headline)
-                        .foregroundStyle(MacTheme.textPrimary)
-                    Text(currentReason)
-                        .font(.caption)
-                        .foregroundStyle(MacTheme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            Toggle(isOn: Binding(
+                get: { model.powerConfig.enabled },
+                set: { model.setPowerEnabled($0) }
+            )) {
+                Label {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(ContractCopy.copyOverviewRulesMaster.text(for: language))
+                        if currentState.outcome != .idle {
+                            Text(currentHeadline)
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(currentTint)
+                        }
+                        Text(currentReason)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                } icon: {
+                    Image(systemName: currentSymbol)
+                        .foregroundStyle(currentTint)
+                        .accessibilityHidden(true)
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.vertical, 2)
-            .accessibilityElement(children: .combine)
+            .toggleStyle(.switch)
+            .help(ContractCopy.copyPowerDescriptionMaster.text(for: language))
 
             VStack(alignment: .leading, spacing: MacTheme.space2) {
                 HStack(alignment: .top, spacing: MacTheme.space4) {
@@ -180,14 +170,14 @@ struct ScreenPowerControlsContent: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(ContractCopy.copyMonitorDisplayActionsTitle.text(for: language))
         } header: {
             Text(ContractCopy.copyScreenPowerCurrentStateTitle.text(for: language))
                 .accessibilityAddTraits(.isHeader)
+                .id(ScreenPowerControlTarget.currentState.rawValue)
         } footer: {
             VStack(alignment: .leading, spacing: MacTheme.space1) {
                 if hasExternalSleepConflict {
@@ -233,7 +223,6 @@ struct ScreenPowerControlsContent: View {
                 )
                 .foregroundStyle(sessionIsActive ? MacTheme.successText : MacTheme.textSecondary)
             }
-            .id(ScreenPowerControlTarget.lidOpen.rawValue)
 
             if model.hasManualSession {
                 activeSessionSummary
@@ -252,7 +241,6 @@ struct ScreenPowerControlsContent: View {
                 Text(ContractCopy.copyPowerRulesAdapter.text(for: language))
             }
             .toggleStyle(.switch)
-            .controlSize(.small)
 
             Toggle(isOn: Binding(
                 get: { model.powerConfig.keepAwakeOnBattery },
@@ -267,7 +255,6 @@ struct ScreenPowerControlsContent: View {
                 }
             }
             .toggleStyle(.switch)
-            .controlSize(.small)
 
             DisclosureGroup(isExpanded: $advancedRulesExpanded) {
                 advancedRulesContent
@@ -281,6 +268,7 @@ struct ScreenPowerControlsContent: View {
         } header: {
             Text(ContractCopy.copyScreenPowerLidOpenTitle.text(for: language))
                 .accessibilityAddTraits(.isHeader)
+                .id(ScreenPowerControlTarget.lidOpen.rawValue)
         } footer: {
             VStack(alignment: .leading, spacing: MacTheme.space1) {
                 Text(ContractCopy.copyPowerDescriptionMaster.text(for: language))
@@ -437,7 +425,6 @@ struct ScreenPowerControlsContent: View {
                 Text(ContractCopy.copyPowerStatusLowPowerMode.text(for: language))
             }
             .toggleStyle(.switch)
-            .controlSize(.small)
             .help(ContractCopy.copyPowerRulesLowPowerHint.text(for: language))
 
             Toggle(isOn: Binding(
@@ -447,7 +434,6 @@ struct ScreenPowerControlsContent: View {
                 Text(ContractCopy.copyPowerRulesHeatGuard.text(for: language))
             }
             .toggleStyle(.switch)
-            .controlSize(.small)
             .help(ContractCopy.copyPowerRulesHeatGuardHint.text(for: language))
         }
     }
@@ -471,7 +457,6 @@ struct ScreenPowerControlsContent: View {
             .controlSize(.small)
             .help(ContractCopy.copyPowerRulesLidHint.text(for: language))
             .accessibilityLabel(ContractCopy.copyLidHoldPolicy.text(for: language))
-            .id(ScreenPowerControlTarget.lidClosed.rawValue)
 
             if ClosedLidSettingsPresentation.showsTimeCap(for: model.closedLidPowerPolicy) {
                 Picker(
@@ -521,13 +506,13 @@ struct ScreenPowerControlsContent: View {
                     }
                 }
                 .toggleStyle(.switch)
-                .controlSize(.small)
                 .disabled(model.helperStatus != .match)
                 .help(ContractCopy.copyPowerRulesExternalDisplayHint.text(for: language))
             }
         } header: {
             Text(ContractCopy.copyScreenPowerLidClosedTitle.text(for: language))
                 .accessibilityAddTraits(.isHeader)
+                .id(ScreenPowerControlTarget.lidClosed.rawValue)
         } footer: {
             VStack(alignment: .leading, spacing: MacTheme.space1) {
                 if model.helperStatus != .match || model.helperServiceState != .enabled {
@@ -1187,30 +1172,34 @@ private struct ChargeLimitSection: View {
         return "\(resume)%"
     }
 
+    private func reading(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(value)
+                .font(.title3.weight(.medium))
+                .monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
     var body: some View {
         Section {
-            Label {
-                Text(statusText)
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: statusSymbol)
+            HStack(alignment: .top, spacing: MacTheme.space3) {
+                reading(
+                    ContractCopy.copyMonitorPowerChargeLimitCurrentCharge.text(for: language),
+                    currentChargePercent.map { "\($0)%" } ?? "—"
+                )
+                reading(
+                    ContractCopy.copyMonitorPowerChargeLimitCurrentTarget.text(for: language),
+                    MonitorPowerFormat.percent(status?.targetPercent.map(Double.init))
+                )
+                reading(ContractCopy.copyMonitorPowerChargeLimitResumeAt.text(for: language), resumeText)
             }
-            .font(.callout)
-            .foregroundStyle(statusColor)
-            .accessibilityElement(children: .combine)
-
-            LabeledContent(ContractCopy.copyMonitorPowerChargeLimitCurrentCharge.text(for: language)) {
-                Text(currentChargePercent.map { "\($0)%" } ?? "—")
-                    .monospacedDigit()
-            }
-            LabeledContent(ContractCopy.copyMonitorPowerChargeLimitCurrentTarget.text(for: language)) {
-                Text(MonitorPowerFormat.percent(status?.targetPercent.map(Double.init)))
-                    .monospacedDigit()
-            }
-            LabeledContent(ContractCopy.copyMonitorPowerChargeLimitResumeAt.text(for: language)) {
-                Text(resumeText)
-                    .monospacedDigit()
-            }
+            .padding(.vertical, 2)
 
             VStack(alignment: .leading, spacing: MacTheme.space1) {
                 HStack(alignment: .firstTextBaseline) {
@@ -1221,25 +1210,39 @@ private struct ChargeLimitSection: View {
                         .foregroundStyle(MacTheme.textPrimary)
                         .monospacedDigit()
                 }
-                Slider(value: $pendingLimit, in: 40...100, step: 5)
-                    .disabled(controlsDisabled)
-                    .accessibilityLabel(ContractCopy.copyMonitorPowerChargeLimitTitle.text(for: language))
-                    .accessibilityValue("\(Int(pendingLimit))%")
+                Slider(
+                    value: $pendingLimit,
+                    in: Double(CHARGE_LIMIT_MIN_PERCENT)...Double(CHARGE_LIMIT_MAX_PERCENT),
+                    step: Double(CHARGE_LIMIT_STEP_PERCENT)
+                ) {
+                    Text(ContractCopy.copyMonitorPowerChargeLimitTitle.text(for: language))
+                } minimumValueLabel: {
+                    Text("\(CHARGE_LIMIT_MIN_PERCENT)%")
+                } maximumValueLabel: {
+                    Text("\(CHARGE_LIMIT_MAX_PERCENT)%")
+                }
+                .labelsHidden()
+                .frame(maxWidth: .infinity)
+                .disabled(controlsDisabled)
+                .accessibilityValue("\(Int(pendingLimit))%")
+                .help("\(Int(pendingLimit))%")
             }
 
             Toggle(isOn: $pendingActiveDischarge) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ContractCopy.copyMonitorPowerChargeLimitActiveDischarge.text(for: language))
                     if pendingActiveDischarge {
-                        Text(ContractCopy.copyMonitorPowerChargeLimitActiveDischargeWarning.text(for: language))
-                            .font(.caption)
-                            .foregroundStyle(MacTheme.warningText)
-                            .fixedSize(horizontal: false, vertical: true)
+                        Label(
+                            ContractCopy.copyMonitorPowerChargeLimitActiveDischargeWarning.text(for: language),
+                            systemImage: "exclamationmark.triangle"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(MacTheme.warningText)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             .toggleStyle(.switch)
-            .controlSize(.small)
             .disabled(
                 controlsDisabled ||
                     pendingLimit >= 100 ||
@@ -1262,13 +1265,23 @@ private struct ChargeLimitSection: View {
                 ) {
                     apply()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .disabled(controlsDisabled)
             }
         } header: {
-            Text(ContractCopy.copyMonitorPowerChargeLimitTitle.text(for: language))
-                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .firstTextBaseline, spacing: MacTheme.space2) {
+                Text(ContractCopy.copyMonitorPowerChargeLimitTitle.text(for: language))
+                    .accessibilityAddTraits(.isHeader)
+                    .fixedSize()
+                Spacer(minLength: 0)
+                Label(statusText, systemImage: statusSymbol)
+                    .font(.callout.weight(.regular))
+                    .foregroundStyle(statusColor)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+            }
         }
         .task {
             while !Task.isCancelled {

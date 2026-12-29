@@ -518,6 +518,7 @@ enum PowerPreviewRenderer {
 @MainActor
 struct ScreenPowerPreviewRoot: View {
     let model: any PowerManagementModel
+    let initialTarget: ScreenPowerControlTarget
     let width: CGFloat
     let height: CGFloat
 
@@ -525,6 +526,7 @@ struct ScreenPowerPreviewRoot: View {
         ScreenPowerControlPanel(
             model: model,
             onClose: {},
+            initialTarget: initialTarget,
             panelHeightOverride: max(420, height - 48)
         )
             .padding(24)
@@ -553,7 +555,15 @@ enum ScreenPowerPreviewRenderer {
             ProcessInfo.processInfo.environment["COVIO_SCREEN_POWER_RENDER_HEIGHT"] ?? ""
         ) ?? 700
         let model = PowerPreviewModel()
-        if ProcessInfo.processInfo.environment["COVIO_SCREEN_POWER_PREVIEW_CLOSED"] == "1" {
+        let environment = ProcessInfo.processInfo.environment
+        let target = ScreenPowerControlTarget(rawValue: environment["COVIO_SCREEN_POWER_TARGET"] ?? "")
+        if environment["COVIO_SCREEN_POWER_PREVIEW_HOLDING"] == "1" {
+            model.chargeLimitPercent = 45
+            model.chargeLimitActiveDischarge = true
+            model.observation.batteryPercent = 45
+            model.snapshot.observation = model.observation
+        }
+        if environment["COVIO_SCREEN_POWER_PREVIEW_CLOSED"] == "1" {
             var observation = model.observation
             observation.lidState = .closed
             model.observation = observation
@@ -568,6 +578,7 @@ enum ScreenPowerPreviewRenderer {
         return await MonitorFanPreviewSnapshot.write(
             ScreenPowerPreviewRoot(
                 model: model,
+                initialTarget: target ?? .currentState,
                 width: width,
                 height: height
             )

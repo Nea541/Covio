@@ -944,7 +944,7 @@ struct MonitorPowerDetailPanel: View {
                 onClose: onClose
             )
 
-            Form {
+            MonitorPopoverForm {
                 if power.hasBattery {
                     Section {
                         LabeledContent(ContractCopy.copyHubWidgetBatteryTitle.text(for: language)) {
@@ -974,10 +974,6 @@ struct MonitorPowerDetailPanel: View {
 
                 eventsSection
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .scrollIndicators(.automatic)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(
             width: MonitorPopoverMetrics.width,
