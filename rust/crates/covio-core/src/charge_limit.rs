@@ -306,15 +306,6 @@ pub fn evaluate(
             None,
         );
     }
-    if observation.calibration_active {
-        return make(
-            ChargeLimitPhase::Calibration,
-            previous.charging_latch,
-            ChargeLimitAction::None,
-            None,
-            None,
-        );
-    }
     let Some(current) = observation.current_percent else {
         return make(
             ChargeLimitPhase::Error,
@@ -333,7 +324,22 @@ pub fn evaluate(
             None,
         );
     }
-    if observation.conflict {
+
+    let current = current.clamp(0, 100);
+    let active_discharge_above_limit = current > upper
+        && observation.active_discharge_enabled
+        && (observation.active_discharge_start_allowed
+            || current >= active_discharge_restart_threshold(upper));
+    if observation.calibration_active && !active_discharge_above_limit {
+        return make(
+            ChargeLimitPhase::Calibration,
+            previous.charging_latch,
+            ChargeLimitAction::None,
+            None,
+            None,
+        );
+    }
+    if observation.conflict && !(observation.calibration_active && active_discharge_above_limit) {
         return make(
             ChargeLimitPhase::Conflict,
             previous.charging_latch,
@@ -342,8 +348,6 @@ pub fn evaluate(
             None,
         );
     }
-
-    let current = current.clamp(0, 100);
     let raw = if upper == CHARGE_LIMIT_MAX_PERCENT {
         let full = observation.is_charged || current >= CHARGE_LIMIT_MAX_PERCENT;
         make(
@@ -513,6 +517,49 @@ mod tests {
         assert_eq!(decision.phase, ChargeLimitPhase::Applying);
         assert_eq!(decision.action, ChargeLimitAction::SetTarget);
         assert_eq!(decision.target_percent, Some(45));
+    }
+
+    #[test]
+    fn active_discharge_overrides_calibration_when_above_limit() {
+        let mut value = observation(45, 100);
+        value.active_discharge_enabled = true;
+        value.active_discharge_start_allowed = true;
+        value.calibration_active = true;
+        value.observed_target_percent = Some(100);
+
+        let first = evaluate(&value, ChargeLimitPolicyState::default());
+        assert_eq!(first.phase, ChargeLimitPhase::Applying);
+        assert_eq!(first.action, ChargeLimitAction::SetTarget);
+        assert_eq!(first.target_percent, Some(45));
+
+        value.observed_target_percent = Some(45);
+        let settled = evaluate(&value, ChargeLimitPolicyState::default());
+        assert_eq!(settled.phase, ChargeLimitPhase::Discharging);
+        assert_eq!(settled.action, ChargeLimitAction::None);
+        assert_eq!(settled.target_percent, Some(45));
+    }
+
+    #[test]
+    fn unplugged_takes_precedence_over_calibration() {
+        let mut value = observation(45, 100);
+        value.adapter_connected = false;
+        value.calibration_active = true;
+
+        let decision = evaluate(&value, ChargeLimitPolicyState::default());
+
+        assert_eq!(decision.phase, ChargeLimitPhase::Unplugged);
+    }
+
+    #[test]
+    fn system_protection_takes_precedence_over_active_discharge() {
+        let mut value = observation(45, 100);
+        value.active_discharge_enabled = true;
+        value.active_discharge_start_allowed = true;
+        value.system_protection_active = true;
+
+        let decision = evaluate(&value, ChargeLimitPolicyState::default());
+
+        assert_eq!(decision.phase, ChargeLimitPhase::SystemProtection);
     }
 
     #[test]
