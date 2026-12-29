@@ -75,7 +75,7 @@ struct MonitorFanCurveEditor: View {
     @State private var preciseExpanded = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MacTheme.space2) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: MacTheme.space2) {
                 Text(ContractCopy.copyMonitorFanPresetCurve.text(for: language))
                     .font(.callout.weight(.medium))
@@ -250,7 +250,7 @@ struct MonitorFanCurveEditor: View {
                 .background(MacTheme.textSecondary.opacity(0.04))
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .frame(height: 170)
+        .frame(height: 150)
         .animation(nil, value: draftPoints)
     }
 
