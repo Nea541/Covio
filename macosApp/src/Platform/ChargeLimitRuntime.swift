@@ -30,6 +30,8 @@ struct ChargeLimitRuntimeState: Codable, Equatable {
     var pendingTargetPercent: Int? = nil
     var lastPhase = "off"
     var activeDischargeEnabled: Bool? = nil
+    /// 用户显式应用后等待目标收敛的一次放电意图；目标被 powerd 确认后再启动。
+    var activeDischargeStartPending: Bool? = nil
 }
 
 /// runtime 状态文件。与根偏好状态分开，避免把用户上限和 MCL 执行目标混在一起。
@@ -207,7 +209,8 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
                 userLimitPercent: userLimitPercent,
                 chargingLatch: activeDischargeEnabled,
                 lastPhase: "applying",
-                activeDischargeEnabled: activeDischargeEnabled
+                activeDischargeEnabled: activeDischargeEnabled,
+                activeDischargeStartPending: activeDischargeEnabled ? true : nil
             )
             do {
                 try stateStore.save(state)
@@ -313,10 +316,21 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
         }
         let observedTarget = backend.observedTargetPercent()
         let alreadyEngaged = activeDischargePort.isEngaged() ?? false
+        // CHIE 开启时 pmset 可能隐藏目标。已经确认并启动的周期里，用本地已写入目标
+        // 作为显示和 pending 判断的回退，避免每 5 秒重复写入同一个目标。
+        let hiddenObservedTarget = alreadyEngaged && state.activeDischargeEnabled == true
+            ? effectiveTarget(backendState?.targetPercent)
+            : nil
+        let reportedObservedTarget = observedTarget ?? hiddenObservedTarget
         let currentPercent = reading.currentPercent ?? Int.min
-        let targetNeedsRepair = state.activeDischargeEnabled == true &&
-            observedTarget != state.userLimitPercent
-        let keepChieWhileChargingAtLimit = targetNeedsRepair &&
+        let targetIsStale = observedTarget.map { $0 != state.userLimitPercent } ?? false
+        let targetIsUnconfirmed = targetIsStale ||
+            (observedTarget == nil && backendState != nil && !alreadyEngaged)
+        let targetNeedsRepair = state.activeDischargeEnabled == true && targetIsStale
+        // 只有已经开始的放电周期才在到达上限时用 CHIE 等待目标修复。
+        // 目标尚未收敛时不能启动新的 CHIE，否则 powerd 没有充电步进来确认低档位目标。
+        let keepChieWhileChargingAtLimit = alreadyEngaged &&
+            targetNeedsRepair &&
             currentPercent == state.userLimitPercent &&
             reading.isCharging
         let activeDischargeRestartThreshold = Int(
@@ -324,8 +338,12 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
                 upperLimitPercent: Int32(state.userLimitPercent)
             )
         )
-        let mayStartActiveDischarge = explicitUserRequest || alreadyEngaged ||
-            currentPercent >= activeDischargeRestartThreshold
+        let explicitStartPending = explicitUserRequest ||
+            state.activeDischargeStartPending == true
+        let mayStartActiveDischarge = alreadyEngaged || (
+            !targetIsUnconfirmed &&
+                (explicitStartPending || currentPercent >= activeDischargeRestartThreshold)
+        )
         let wantsActiveDischarge = !reading.systemProtectionActive &&
             state.activeDischargeEnabled == true && (
                 (currentPercent > state.userLimitPercent &&
@@ -347,7 +365,7 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
         let expectedTarget = effectiveTarget(backendState?.targetPercent)
         let pendingTarget = state.pendingTargetPercent
         let pendingMatchesBackend = pendingTarget != nil && backendState?.targetPercent == pendingTarget
-        let pendingSettled = pendingMatchesBackend && observedTarget == pendingTarget
+        let pendingSettled = pendingMatchesBackend && reportedObservedTarget == pendingTarget
         let hasPendingTarget = pendingMatchesBackend && !pendingSettled
         let returningFromCalibration = state.lastPhase == "calibration" &&
             !reading.calibrationActive &&
@@ -370,13 +388,18 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             currentPercent > state.userLimitPercent
         let calibrationBlocksTargetMismatch = reading.calibrationActive &&
             !activeDischargeAboveLimit
+        // CHIE 开启时 pmset 可能暂时不暴露目标；这时不能把它当成目标回退，
+        // 否则会在放电过程中反复写中间目标，干扰 powerd 的状态机。
+        let observedTargetMismatch = observedTarget.map {
+            $0 != state.userLimitPercent
+        } ?? (!alreadyEngaged && backendState != nil)
         let targetMismatch = state.activeDischargeEnabled == true &&
             shouldMaintainActiveDischargeTarget &&
             reading.batteryPresent &&
             !calibrationBlocksTargetMismatch &&
             !reading.systemProtectionActive &&
             effectiveAdapterConnected &&
-            observedTarget != state.userLimitPercent &&
+            observedTargetMismatch &&
             !targetWriteMayBeReplaced
         if targetMismatch {
             let now = Date()
@@ -411,9 +434,11 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             isCharged: reading.isCharged,
             calibrationActive: reading.calibrationActive,
             systemProtectionActive: reading.systemProtectionActive,
-            conflict: backendState != nil && observedTarget != expectedTarget && !targetMayBeReplaced,
+            conflict: backendState != nil
+                && reportedObservedTarget != expectedTarget
+                && !targetMayBeReplaced,
             errorMessage: nil,
-            observedTargetPercent: observedTarget.map { Int32($0) },
+            observedTargetPercent: reportedObservedTarget.map { Int32($0) },
             writePending: hasPendingTarget,
             bypassEngaged: reading.bypassEngaged,
             activeDischargeEnabled: state.activeDischargeEnabled ?? false,
@@ -427,13 +452,19 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             )
         )
         bypassEngaged = decision.bypassEngaged
+        let keepPendingStart = (state.activeDischargeStartPending == true || explicitUserRequest) &&
+            state.activeDischargeEnabled == true &&
+            currentPercent > state.userLimitPercent &&
+            reading.adapterConnected &&
+            !reading.systemProtectionActive
         let updated = ChargeLimitRuntimeState(
             userLimitPercent: state.userLimitPercent,
             chargingLatch: decision.chargingLatch,
             calibrationTargetPercent: reading.calibrationActive ? observedTarget : nil,
             pendingTargetPercent: hasPendingTarget ? pendingTarget : nil,
             lastPhase: phaseName(decision.phase),
-            activeDischargeEnabled: state.activeDischargeEnabled
+            activeDischargeEnabled: state.activeDischargeEnabled,
+            activeDischargeStartPending: wantsActiveDischarge ? false : (keepPendingStart ? true : nil)
         )
         do {
             try stateStore.save(updated)
@@ -491,7 +522,8 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             calibrationTargetPercent: state.calibrationTargetPercent,
             pendingTargetPercent: targetPercent,
             lastPhase: "applying",
-            activeDischargeEnabled: state.activeDischargeEnabled
+            activeDischargeEnabled: state.activeDischargeEnabled,
+            activeDischargeStartPending: state.activeDischargeStartPending
         )
         do {
             try stateStore.save(pending)
@@ -563,7 +595,8 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             calibrationTargetPercent: state.calibrationTargetPercent,
             pendingTargetPercent: pendingTargetPercent,
             lastPhase: "applying",
-            activeDischargeEnabled: state.activeDischargeEnabled
+            activeDischargeEnabled: state.activeDischargeEnabled,
+            activeDischargeStartPending: state.activeDischargeStartPending
         )
         do {
             try stateStore.save(applying)
@@ -626,10 +659,14 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             return .failure(failure)
         }
         let observedTarget = backend.observedTargetPercent()
+        let engagedTarget = activeDischargePort.isEngaged() == true &&
+            state.activeDischargeEnabled == true
+            ? effectiveTarget(backendState?.targetPercent)
+            : nil
         return .success(
             ChargeLimitRuntimeStatus(
                 userLimitPercent: state.userLimitPercent,
-                effectiveTargetPercent: effectiveTarget(observedTarget),
+                effectiveTargetPercent: effectiveTarget(observedTarget ?? engagedTarget),
                 chargingLatch: state.chargingLatch,
                 phase: state.lastPhase,
                 bypassEngaged: bypassEngaged,
