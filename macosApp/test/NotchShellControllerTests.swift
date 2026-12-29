@@ -297,6 +297,126 @@ final class NotchShellControllerTests: XCTestCase {
         XCTAssertFalse(controller.keepsOpenAfterInteraction)
     }
 
+    func testClickingAnAttachedWorkbenchWindowDoesNotCollapse() throws {
+        let controller = try controllerWithPointerInsideHub()
+        controller.start()
+        defer { controller.stop() }
+
+        let panelsBefore = Set(
+            NSApp.windows.compactMap { $0 as? HubPanel }.map(ObjectIdentifier.init)
+        )
+        controller.show()
+        waitUntil("展开后应该进入 ACTIVE") { controller.state == .active }
+        controller.pointerClickedInsideHub()
+
+        let panel = try XCTUnwrap(
+            NSApp.windows.compactMap { $0 as? HubPanel }
+                .first { !panelsBefore.contains(ObjectIdentifier($0)) }
+        )
+        let child = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 120, height: 80),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        child.isReleasedWhenClosed = false
+        panel.addChildWindow(child, ordered: .above)
+        defer {
+            panel.removeChildWindow(child)
+            child.orderOut(nil)
+        }
+
+        controller.pointerClicked(in: child)
+
+        XCTAssertEqual(controller.state, .active, "点击 Workbench 的附属窗口不能收起")
+        XCTAssertTrue(controller.keepsOpenAfterInteraction)
+    }
+
+    func testClickingAnUnrelatedWindowCollapsesHeldWorkbench() throws {
+        let controller = try controllerWithPointerInsideHub()
+        controller.start()
+        defer { controller.stop() }
+
+        controller.show()
+        waitUntil("展开后应该进入 ACTIVE") { controller.state == .active }
+        controller.pointerClickedInsideHub()
+
+        let unrelated = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 120, height: 80),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        unrelated.isReleasedWhenClosed = false
+        defer { unrelated.orderOut(nil) }
+
+        controller.pointerClicked(in: unrelated)
+        waitUntil("点击 Workbench 之外的窗口应该收起") { controller.state == .hidden }
+    }
+
+    func testPopoverWindowCountsAsWorkbenchInsideWindow() throws {
+        let host = NSWindow(
+            contentRect: NSRect(x: -12000, y: -12000, width: 300, height: 200),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        host.alphaValue = 0
+        host.isReleasedWhenClosed = false
+        let anchorView = NSView(frame: NSRect(x: 100, y: 100, width: 40, height: 20))
+        host.contentView = anchorView
+        host.orderFrontRegardless()
+
+        let popover = NSPopover()
+        popover.behavior = .transient
+        let content = NSViewController()
+        content.view = NSView(frame: NSRect(x: 0, y: 0, width: 120, height: 80))
+        popover.contentViewController = content
+        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxY)
+        defer {
+            popover.close()
+            host.orderOut(nil)
+        }
+
+        let popoverWindow = try XCTUnwrap(content.view.window)
+        XCTAssertFalse(
+            NotchShellController.shouldCollapseForOutsideClick(
+                eventWindow: popoverWindow,
+                hubPanel: host
+            ),
+            "NSPopover 是宿主窗口的附属窗口，点击它不能算点击外部"
+        )
+    }
+
+    func testUnrelatedWindowCountsAsOutsideClick() throws {
+        let host = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 200),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        let other = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 120, height: 80),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        host.isReleasedWhenClosed = false
+        other.isReleasedWhenClosed = false
+        defer {
+            host.orderOut(nil)
+            other.orderOut(nil)
+        }
+
+        XCTAssertTrue(
+            NotchShellController.shouldCollapseForOutsideClick(
+                eventWindow: other,
+                hubPanel: host
+            ),
+            "不挂在 HubPanel 窗口树上的窗口才属于外部"
+        )
+    }
+
     func testSecondGestureCollapsesAnInteractionHeldWorkbench() throws {
         let controller = try controllerWithPointerInsideHub()
         controller.start()
