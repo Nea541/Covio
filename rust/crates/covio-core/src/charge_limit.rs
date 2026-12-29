@@ -188,14 +188,7 @@ pub const fn normalize_upper_limit(percent: i32) -> i32 {
 
 /// Returns the charging resume threshold.
 #[must_use]
-pub const fn resume_threshold(upper_limit_percent: i32, active_discharge_enabled: bool) -> i32 {
-    // Keep the configured MCL target even if discharge coasts past the limit.
-    if active_discharge_enabled
-        && is_valid_upper_limit(upper_limit_percent)
-        && upper_limit_percent < CHARGE_LIMIT_MAX_PERCENT
-    {
-        return upper_limit_percent - 1;
-    }
+pub const fn resume_threshold(upper_limit_percent: i32) -> i32 {
     let candidate = upper_limit_percent - CHARGE_LIMIT_HYSTERESIS_PERCENT;
     if candidate > CHARGE_LIMIT_MIN_RESUME_PERCENT {
         candidate
@@ -223,7 +216,7 @@ pub fn evaluate(
 ) -> ChargeLimitDecision {
     let upper = observation.upper_limit_percent;
     let resume = if is_valid_upper_limit(upper) {
-        resume_threshold(upper, observation.active_discharge_enabled)
+        resume_threshold(upper)
     } else {
         0
     };
@@ -484,35 +477,30 @@ mod tests {
             assert_eq!(is_valid_upper_limit(percent), percent % 5 == 0);
         }
         assert_eq!(normalize_upper_limit(79), 70);
-        assert_eq!(resume_threshold(40, false), 35);
-        assert_eq!(resume_threshold(70, false), 65);
+        assert_eq!(resume_threshold(40), 35);
+        assert_eq!(resume_threshold(70), 65);
         assert_eq!(active_discharge_restart_threshold(40), 42);
         assert_eq!(active_discharge_restart_threshold(45), 47);
         assert_eq!(active_discharge_restart_threshold(99), 100);
     }
 
     #[test]
-    fn active_discharge_refills_after_drifting_one_point_below_the_limit() {
-        for upper in (40..=95).step_by(5) {
-            let mut value = observation(upper, upper);
-            value.active_discharge_enabled = true;
-            value.observed_target_percent = Some(upper);
-            let holding = evaluate(&value, ChargeLimitPolicyState::default());
-            assert_eq!(holding.phase, ChargeLimitPhase::Holding);
-            assert!(!holding.charging_latch);
-
-            value.current_percent = Some(upper - 1);
-            let refill = evaluate(&value, ChargeLimitPolicyState::default());
-            assert_eq!(refill.phase, ChargeLimitPhase::Charging);
-            assert_eq!(refill.resume_threshold_percent, upper - 1);
-            assert_eq!(refill.target_percent, Some(upper));
-            assert_eq!(refill.action, ChargeLimitAction::None);
-            assert!(refill.charging_latch);
-
-            value.active_discharge_enabled = false;
-            let passive = evaluate(&value, ChargeLimitPolicyState::default());
-            assert_eq!(passive.resume_threshold_percent, upper - 5);
-            assert_eq!(passive.target_percent, Some(upper - 1));
+    fn active_discharge_waits_five_points_then_charges_to_the_limit() {
+        let mut value = observation(45, 45);
+        value.active_discharge_enabled = true;
+        let mut state = ChargeLimitPolicyState::default();
+        for current in [45, 44, 43, 42, 41, 40, 41, 42, 43, 44, 45, 44] {
+            value.current_percent = Some(current);
+            value.observed_target_percent = Some(current);
+            let decision = evaluate(&value, state);
+            let charging = current == 40 || (state.charging_latch && current < 45);
+            assert_eq!(decision.resume_threshold_percent, 40);
+            assert_eq!(decision.charging_latch, charging);
+            assert_eq!(
+                decision.target_percent,
+                Some(if charging { 45 } else { current })
+            );
+            state.charging_latch = decision.charging_latch;
         }
     }
 

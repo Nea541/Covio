@@ -1183,10 +1183,7 @@ private struct ChargeLimitSection: View {
 
     private var resumeText: String {
         let limit = status?.userLimitPercent ?? Int(model.chargeLimitPercent)
-        let resume = ChargeLimitPolicy.shared.resumeThreshold(
-            upperLimitPercent: Int32(limit),
-            activeDischargeEnabled: status?.activeDischargeEnabled ?? model.chargeLimitActiveDischarge
-        )
+        let resume = ChargeLimitPolicy.shared.resumeThreshold(upperLimitPercent: Int32(limit))
         return "\(resume)%"
     }
 

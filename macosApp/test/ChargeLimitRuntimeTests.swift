@@ -239,35 +239,57 @@ final class ChargeLimitRuntimeTests: XCTestCase {
         XCTAssertEqual(try runtime.evaluateNow().get().phase, "aboveLimit")
     }
 
-    func testActiveDischargeMaintainsLimitAfterDriftAndReconnect() throws {
+    func testActiveDischargeWaitsUntilFortyThenChargesThroughFortyFour() throws {
         let backend = FakeChargeLimitBackend()
-        let reader = FakeChargeLimitPowerReader(reading: reading(current: 75))
+        let reader = FakeChargeLimitPowerReader(reading: reading(current: 48))
         let runtime = makeRuntime(backend: backend, reader: reader)
         defer { _ = runtime.restore() }
 
-        _ = try runtime.configure(userLimitPercent: 70, activeDischargeEnabled: true).get()
+        _ = try runtime.configure(userLimitPercent: 45, activeDischargeEnabled: true).get()
         XCTAssertTrue(activeDischargePort.engaged)
-        reader.reading = reading(current: 70)
+        reader.reading = reading(current: 45)
         XCTAssertEqual(try runtime.evaluateNow().get().phase, "holding")
         XCTAssertFalse(activeDischargePort.engaged)
 
-        for adapter in [true, false, true] {
-            reader.reading = reading(current: 69, adapter: adapter)
+        for percent in [44, 43, 42, 41] {
+            reader.reading = reading(current: percent)
+            _ = try runtime.evaluateNow().get()
             let status = try runtime.evaluateNow().get()
-            XCTAssertEqual(status.phase, adapter ? "charging" : "unplugged")
-            XCTAssertEqual(status.chargingLatch, adapter)
-            XCTAssertEqual(status.effectiveTargetPercent, 70)
+            XCTAssertEqual(status.phase, "sailing")
+            XCTAssertEqual(status.effectiveTargetPercent, percent)
+            XCTAssertFalse(status.chargingLatch)
             XCTAssertFalse(activeDischargePort.engaged)
         }
-        reader.reading = reading(current: 70)
-        XCTAssertEqual(try runtime.evaluateNow().get().phase, "holding")
-        XCTAssertEqual(backend.appliedTargets, [70])
+        for percent in 40...44 {
+            reader.reading = reading(current: percent)
+            _ = try runtime.evaluateNow().get()
+            let status = try runtime.evaluateNow().get()
+            XCTAssertEqual(status.phase, "charging")
+            XCTAssertEqual(status.effectiveTargetPercent, 45)
+            XCTAssertTrue(status.chargingLatch)
+            XCTAssertFalse(activeDischargePort.engaged)
+        }
+        reader.reading = reading(current: 45)
+        let holding = try runtime.evaluateNow().get()
+        XCTAssertEqual(holding.phase, "holding")
+        XCTAssertFalse(holding.chargingLatch)
+        XCTAssertEqual(backend.appliedTargets, [45, 44, 43, 42, 41, 45])
     }
 
-    func testResumeThresholdMatchesAppliedMode() {
-        let policy = ChargeLimitPolicy.shared
-        XCTAssertEqual(policy.resumeThreshold(upperLimitPercent: 70, activeDischargeEnabled: true), 69)
-        XCTAssertEqual(policy.resumeThreshold(upperLimitPercent: 70, activeDischargeEnabled: false), 65)
+    func testResumeSupersedesUnconfirmedSailingTarget() throws {
+        let backend = FakeChargeLimitBackend()
+        backend.observedTargetOverride = 45
+        let reader = FakeChargeLimitPowerReader(reading: reading(current: 41))
+        let runtime = makeRuntime(backend: backend, reader: reader)
+        defer { _ = runtime.restore() }
+
+        _ = try runtime.configure(userLimitPercent: 45, activeDischargeEnabled: true).get()
+        XCTAssertEqual(try stateStore.load()?.pendingTargetPercent, 41)
+        reader.reading = reading(current: 40)
+        _ = try runtime.evaluateNow().get()
+        XCTAssertEqual(backend.appliedTargets, [41, 45])
+        XCTAssertNil(try stateStore.load()?.pendingTargetPercent)
+        XCTAssertTrue(try runtime.evaluateNow().get().chargingLatch)
     }
 
     func testActiveDischargeDoesNotRestartOnePercentAboveTheLimit() throws {
@@ -418,7 +440,6 @@ final class ChargeLimitRuntimeTests: XCTestCase {
         XCTAssertEqual(try runtime.evaluateNow().get().phase, "applying")
         XCTAssertFalse(activeDischargePort.engaged)
 
-        reader.reading = reading(current: 69)
         let mismatchWindow = expectation(description: "mismatch window elapsed")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             mismatchWindow.fulfill()
@@ -434,8 +455,6 @@ final class ChargeLimitRuntimeTests: XCTestCase {
         wait(for: [completed], timeout: 1)
 
         backend.observedTargetOverride = 70
-        XCTAssertEqual(try runtime.evaluateNow().get().phase, "charging")
-        reader.reading = reading(current: 70)
         let holding = try runtime.evaluateNow().get()
         XCTAssertEqual(holding.phase, "holding")
         XCTAssertFalse(activeDischargePort.engaged)
@@ -561,21 +580,25 @@ final class ChargeLimitRuntimeTests: XCTestCase {
         XCTAssertFalse(activeDischargePort.engaged)
     }
 
-    func testActiveDischargeRefillsWhenStartedBelowTheLimit() throws {
+    func testActiveDischargeWaitsOnApplyAndReconnectAboveResumeThreshold() throws {
         let backend = FakeChargeLimitBackend()
-        let reader = FakeChargeLimitPowerReader(reading: reading(current: 69))
+        let reader = FakeChargeLimitPowerReader(reading: reading(current: 44))
         let runtime = makeRuntime(backend: backend, reader: reader)
         defer { _ = runtime.restore() }
 
-        _ = try runtime.configure(
-            userLimitPercent: 70,
-            activeDischargeEnabled: true
-        ).get()
-        let status = try runtime.evaluateNow().get()
-
-        XCTAssertEqual(status.phase, "charging")
-        XCTAssertTrue(status.chargingLatch)
-        XCTAssertEqual(status.effectiveTargetPercent, 70)
+        _ = try runtime.configure(userLimitPercent: 45, activeDischargeEnabled: true).get()
+        XCTAssertEqual(try runtime.evaluateNow().get().phase, "sailing")
+        reader.reading = reading(current: 44, adapter: false)
+        XCTAssertEqual(try runtime.evaluateNow().get().phase, "unplugged")
+        reader.reading = reading(current: 44)
+        XCTAssertEqual(try runtime.evaluateNow().get().phase, "sailing")
+        reader.reading = reading(current: 25)
+        _ = try runtime.evaluateNow().get()
+        XCTAssertEqual(try runtime.evaluateNow().get().phase, "charging")
+        reader.reading = reading(current: 43)
+        let reapplied = try runtime.configure(userLimitPercent: 45, activeDischargeEnabled: true).get()
+        XCTAssertTrue(reapplied.chargingLatch)
+        XCTAssertEqual(backend.appliedTargets, [44, 45])
     }
 
     func testFirstConfigurePersistsAMatchingObservedTarget() throws {

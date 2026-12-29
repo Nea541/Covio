@@ -205,9 +205,10 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
         }
         return syncOnQueue {
             targetMismatchSince = nil
+            let previous = try? stateStore.load()
             let state = ChargeLimitRuntimeState(
                 userLimitPercent: userLimitPercent,
-                chargingLatch: activeDischargeEnabled,
+                chargingLatch: previous?.userLimitPercent == userLimitPercent && previous?.chargingLatch == true,
                 lastPhase: "applying",
                 activeDischargeEnabled: activeDischargeEnabled,
                 activeDischargeStartPending: activeDischargeEnabled ? true : nil
@@ -355,11 +356,23 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
         let pendingTarget = state.pendingTargetPercent
         let pendingMatchesBackend = pendingTarget != nil && backendState?.targetPercent == pendingTarget
         let pendingSettled = pendingMatchesBackend && reportedObservedTarget == pendingTarget
-        let hasPendingTarget = pendingMatchesBackend && !pendingSettled
+        let resumeThreshold = Int(ChargeLimitPolicy.shared.resumeThreshold(
+            upperLimitPercent: Int32(state.userLimitPercent)
+        ))
+        // 等待回充时，低于上限的目标是策略主动写入的。到达恢复阈值后，
+        // 即使 powerd 尚未确认这个旧目标，也必须立即切换回用户上限。
+        let waitingForResume = currentPercent < state.userLimitPercent &&
+            currentPercent > resumeThreshold && !state.chargingLatch
+        let replacingSailingTarget = state.activeDischargeEnabled == true &&
+            !waitingForResume && reading.currentPercent != nil &&
+            state.userLimitPercent < 100 &&
+            (expectedTarget.map { $0 > resumeThreshold && $0 < state.userLimitPercent } ?? false)
+        let hasPendingTarget = pendingMatchesBackend && !pendingSettled && !replacingSailingTarget
         let returningFromCalibration = state.lastPhase == "calibration" &&
             !reading.calibrationActive &&
             state.calibrationTargetPercent == observedTarget
         let targetWriteMayBeReplaced = recoveringFromStartup ||
+            replacingSailingTarget ||
             returningFromCalibration ||
             explicitUserRequest
         let targetMayBeReplaced = targetWriteMayBeReplaced || hasPendingTarget
@@ -373,6 +386,7 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             $0 != state.userLimitPercent
         } ?? (!alreadyEngaged && backendState != nil)
         let targetMismatch = state.activeDischargeEnabled == true &&
+            !waitingForResume &&
             state.userLimitPercent < 100 &&
             reading.currentPercent != nil &&
             reading.batteryPresent &&
@@ -382,6 +396,8 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             observedTargetMismatch &&
             !targetWriteMayBeReplaced
         if targetMismatch {
+            var state = state
+            state.chargingLatch = currentPercent < state.userLimitPercent
             let now = Date()
             if targetMismatchSince == nil {
                 targetMismatchSince = now
@@ -473,7 +489,8 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
                 return .failure(failure)
             }
         }
-        if backendState == nil,
+        // 系统可能仍显示上限，而尚未生效的低档位写入稍后才会到达。
+        if backendState == nil || replacingSailingTarget,
            decision.action == .none,
            let target = decision.targetPercent {
             switch backend.apply(targetPercent: Int(target)) {
