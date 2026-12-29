@@ -201,9 +201,33 @@ powerd 回退目标时，helper 等待一个短观察窗口。
 供电事件只保存在本机。
 卡片不读取序列号，不申请权限，不上传数据。
 
-## 9. 历史预览
+## 9. 当前视觉（#816）
 
-以下截图来自重构前的卡片式浮层，仅用于对照。紧凑表单的新截图需在 Apple Silicon Mac 上重新生成并补入改动记录。
+以下截图在 macOS 27.0.1 / Apple Silicon 上使用测试数据渲染。
+
+| 亮色 Before | 亮色 After |
+| --- | --- |
+| ![Power popover light before](previews/816-monitor-power-popover-light-before.png) | ![Power popover light after](previews/816-monitor-power-popover-light-after.png) |
+
+| 深色 Before | 深色 After |
+| --- | --- |
+| ![Power popover dark before](previews/816-monitor-power-popover-dark-before.png) | ![Power popover dark after](previews/816-monitor-power-popover-dark-after.png) |
+
+英文：
+
+| Before | After |
+| --- | --- |
+| ![Power popover English before](previews/816-monitor-power-popover-en-before.png) | ![Power popover English after](previews/816-monitor-power-popover-en-after.png) |
+
+只读回退表单：
+
+| 亮色 Before | 亮色 After | 深色 Before | 深色 After |
+| --- | --- | --- | --- |
+| ![Power detail light before](previews/816-monitor-power-detail-light-before.png) | ![Power detail light after](previews/816-monitor-power-detail-light-after.png) | ![Power detail dark before](previews/816-monitor-power-detail-dark-before.png) | ![Power detail dark after](previews/816-monitor-power-detail-dark-after.png) |
+
+## 10. 历史预览
+
+以下截图来自重构前的卡片式浮层，仅用于对照。
 
 Power card 第三段浮层的 `电源` 页：
 

@@ -150,7 +150,13 @@ Covio 不依赖 `caffeinate`、Sunshine 或其它外部工具保持显示器唤�
 
 ## 视觉验收
 
-### #523 当前视觉
+### #816 当前视觉
+
+Screen 卡与 Power 卡共用同一套紧凑表单，截图见 [Monitor 电源卡片](monitor-power-card.md) 的 #816 当前视觉。
+
+无运行时模型时的只读 Screen 回退表单不再嵌套内容卡，使用与主表单一致的 grouped Form 和固定头部。
+
+### #523 历史视觉
 
 屏幕卡片现在复用 Monitor 卡片的主数值环和摘要行。
 

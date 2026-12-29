@@ -15,7 +15,35 @@
 
 ## 2. 预览
 
-> 下方 popover 截图为重构前历史证据。当前紧凑表单的亮色和深色截图需在 Apple Silicon Mac 上补充。
+### #816 当前紧凑表单
+
+以下截图在 macOS 27.0.1 / Apple Silicon 上使用测试数据渲染。
+
+| 亮色 Before | 亮色 After |
+| --- | --- |
+| ![Fan curve light before](previews/816-monitor-fan-curve-light-before.png) | ![Fan curve light after](previews/816-monitor-fan-curve-light-after.png) |
+
+| 深色 Before | 深色 After |
+| --- | --- |
+| ![Fan curve dark before](previews/816-monitor-fan-curve-dark-before.png) | ![Fan curve dark after](previews/816-monitor-fan-curve-dark-after.png) |
+
+英文曲线：
+
+![Fan curve English after](previews/816-monitor-fan-curve-en-after.png)
+
+手动模式与系统控制：
+
+| 手动模式 Before | 手动模式 After | 系统控制 Before | 系统控制 After |
+| --- | --- | --- | --- |
+| ![Fan manual light before](previews/816-monitor-fan-manual-light-before.png) | ![Fan manual light after](previews/816-monitor-fan-manual-light-after.png) | ![Fan system light before](previews/816-monitor-fan-system-light-before.png) | ![Fan system light after](previews/816-monitor-fan-system-light-after.png) |
+
+高级传感器：
+
+![Fan sensors light after](previews/816-monitor-fan-sensors-light-after.png)
+
+### 历史预览
+
+下方弹层截图来自重构前历史证据。
 
 | 亮色 | 深色 |
 | --- | --- |
