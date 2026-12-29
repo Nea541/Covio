@@ -1,6 +1,6 @@
-# Covio 0.7.0-internal.40
+# Covio 0.7.0-internal.41
 
-Covio 0.7.0-internal.40 是内测版。
+Covio 0.7.0-internal.41 是内测版。
 本版修复“高于上限时主动放电”在 macOS 校准期间无法工作，以及 Workbench 内部点击误触发收起的问题。
 本版复用稳定的发布构建工作树与缓存，减少后续内测发布的重复构建耗时。
 本版仅交付 macOS App，使用 SwiftUI 与 AppKit。
@@ -25,24 +25,22 @@ Covio 0.7.0-internal.40 是内测版。
 从 `.34` 起，更新器使用当前仓库路径并兼容旧签名清单。
 事务安装 PKG 最多请求 1 次管理员授权。
 
-## 从 0.7.0-internal.39 到 0.7.0-internal.40 的变化
+## 从 0.7.0-internal.40 到 0.7.0-internal.41 的变化
 
-- 修复 macOS 校准接管时“高于上限时主动放电”被误判为 `calibration` 而无法放电的问题：接通适配器且电量高于上限时继续放电并纠偏用户上限，未接通适配器优先返回 `unplugged`，系统保护仍优先并释放 `SMC CHIE`。
-- 修复点击 Workbench 内部界面、Popover 或附属窗口时错误收起面板的问题：只有点击 Workbench 窗口树之外或走主动收起逻辑（Escape、快捷键、再次手势、菜单栏入口）才会收起。
-- 发布构建复用稳定的发布工作树与 Xcode / Swift Package 缓存，减少后续内测构建的重复编译耗时。
+<!-- TODO(release): 按用户可见的变化重写本节，然后删除本注释。 -->
+
+- Fix charge limit stability above target（#829）
+- Add Workbench top scroll mask（#828）
 
 ## 验证
 
-- `PATH="/opt/homebrew/bin:$PATH" COVIO_SIGN_IDENTITY=none bash scripts/test-all.sh` 在发布候选上通过：Rust、Windows、Compose、macOS、iOS、安装事务与 helper 全部通过。
-- macOS SwiftUI XCTest：1155 个通过，3 个跳过，0 失败（macOS 27.0.1 build 26A434，Apple Silicon arm64）。
-- iOS Simulator XCTest：4 个通过，0 失败。
-- 本版继续使用 `0.7.0` 产品版本和 `40` 构建号，发布制品由 `scripts/covio release draft` 从主分支合并提交构建并校验。
+<!-- TODO(release): 填写本版的测试结果与真机验收，然后删除本注释。 -->
 
 ## 安装
 
 ### macOS
 
-1. 下载 `Covio-0.7.0-internal.40.pkg`。
+1. 下载 `Covio-0.7.0-internal.41.pkg`。
 2. 打开 PKG 并完成 1 次管理员授权。
 3. PKG 完成 app、helper 和 updater 的事务安装。
 4. 打开 `Covio.app`。
