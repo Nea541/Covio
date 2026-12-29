@@ -1,8 +1,8 @@
-# Covio 0.7.0-internal.39
+# Covio 0.7.0-internal.40
 
-Covio 0.7.0-internal.39 是内测版。
-本版将 Monitor 下 Power、Screen 与 Fan 的 popover 统一为紧凑 grouped form。
-本版补回充电上限设置入口，可直接设置 45% 等 5% 步进目标并查看恢复阈值。
+Covio 0.7.0-internal.40 是内测版。
+本版修复“高于上限时主动放电”在 macOS 校准期间无法工作，以及 Workbench 内部点击误触发收起的问题。
+本版复用稳定的发布构建工作树与缓存，减少后续内测发布的重复构建耗时。
 本版仅交付 macOS App，使用 SwiftUI 与 AppKit。
 本版不用于公开分发。
 
@@ -25,27 +25,24 @@ Covio 0.7.0-internal.39 是内测版。
 从 `.34` 起，更新器使用当前仓库路径并兼容旧签名清单。
 事务安装 PKG 最多请求 1 次管理员授权。
 
-## 从 0.7.0-internal.38 到 0.7.0-internal.39 的变化
+## 从 0.7.0-internal.39 到 0.7.0-internal.40 的变化
 
-- Monitor 的 Power、Screen 与 Fan popover 统一为 Apple HIG 风格的紧凑 grouped form，宽度固定为 460 点，高度限制在 420–660 点并支持内部滚动。
-- Power 与 Screen 共用 Screen & Power 表单，补回 40%–100%（步长 5%，包含 45%）充电上限、恢复阈值、主动放电、应用与恢复操作。
-- Fan 表单按 Readings、Strategy、Temperature curve、Advanced settings 与 Manual RPM 分组，使用原生 Picker、Toggle、Slider、Button、TextField 与 DisclosureGroup。
-- 移除 popover 内的嵌套卡片、重复 Liquid Glass 与旧卡片式电源 UI；无运行时模型时也使用只读 grouped form。
-- 修正 UpdaterCoordinatorTests 对产品版本的硬编码，使当前 `0.7.0` 主干的全量 macOS 测试可通过。
+- 修复 macOS 校准接管时“高于上限时主动放电”被误判为 `calibration` 而无法放电的问题：接通适配器且电量高于上限时继续放电并纠偏用户上限，未接通适配器优先返回 `unplugged`，系统保护仍优先并释放 `SMC CHIE`。
+- 修复点击 Workbench 内部界面、Popover 或附属窗口时错误收起面板的问题：只有点击 Workbench 窗口树之外或走主动收起逻辑（Escape、快捷键、再次手势、菜单栏入口）才会收起。
+- 发布构建复用稳定的发布工作树与 Xcode / Swift Package 缓存，减少后续内测构建的重复编译耗时。
 
 ## 验证
 
-- `PATH="/opt/homebrew/bin:$PATH" COVIO_SIGN_IDENTITY=none bash scripts/test-all.sh` 本机通过：Rust、Windows/Compose、macOS XCTest、iOS Simulator、安装事务与 helper 全部通过。
-- macOS SwiftUI XCTest：1151 个通过，3 个跳过，0 失败。
+- `PATH="/opt/homebrew/bin:$PATH" COVIO_SIGN_IDENTITY=none bash scripts/test-all.sh` 在发布候选上通过：Rust、Windows、Compose、macOS、iOS、安装事务与 helper 全部通过。
+- macOS SwiftUI XCTest：1155 个通过，3 个跳过，0 失败（macOS 27.0.1 build 26A434，Apple Silicon arm64）。
 - iOS Simulator XCTest：4 个通过，0 失败。
-- 真机复核 Monitor 的 Power/Screen/Fan popover，覆盖亮色、深色、英文、系统/手动/传感器风扇模式与只读回退。
-- 本机事务安装与 helper 握手在发布打包阶段复验。
+- 本版继续使用 `0.7.0` 产品版本和 `40` 构建号，发布制品由 `scripts/covio release draft` 从主分支合并提交构建并校验。
 
 ## 安装
 
 ### macOS
 
-1. 下载 `Covio-0.7.0-internal.39.pkg`。
+1. 下载 `Covio-0.7.0-internal.40.pkg`。
 2. 打开 PKG 并完成 1 次管理员授权。
 3. PKG 完成 app、helper 和 updater 的事务安装。
 4. 打开 `Covio.app`。
