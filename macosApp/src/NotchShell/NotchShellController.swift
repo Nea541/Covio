@@ -212,6 +212,18 @@ final class NotchShellController {
         installOutsideClickMonitors()
     }
 
+    /// 本地鼠标监听入口。只有事件窗口在 Workbench 窗口树之外时才收起。
+    ///
+    /// `NSPopover` 会把 Popover 窗口挂到宿主窗口的 parent 链上；这类附属窗口
+    /// 仍属于工作台内部，点击其中控件不能结束交互保持态。
+    func pointerClicked(in window: NSWindow?) {
+        guard keepsOpenAfterInteraction else { return }
+        guard Self.shouldCollapseForOutsideClick(eventWindow: window, hubPanel: hubPanel) else {
+            return
+        }
+        pointerClickedOutsideHub()
+    }
+
     /// 保持态下点击面板之外的界面后收起。抽成方法便于测试。
     func pointerClickedOutsideHub() {
         guard keepsOpenAfterInteraction else { return }
@@ -355,17 +367,14 @@ final class NotchShellController {
 
     /// 保持态只需要在指针离开后面板仍显示时监听界面外点击。
     ///
-    /// 本地监听覆盖本进程的其他窗口；全局监听覆盖其他进程的鼠标按下。
-    /// 应用激活通知作为不具备全局鼠标事件权限时的补充：切换到其他应用
-    /// 同样会结束保持态。
+    /// 本地监听覆盖本进程的其他窗口，但忽略 HubPanel 及其附属窗口（例如 Popover）；
+    /// 全局监听覆盖其他进程的鼠标按下。应用激活通知作为不具备全局鼠标事件权限时的补充：
+    /// 切换到其他应用同样会结束保持态。
     private func installOutsideClickMonitors() {
         guard localOutsideClickMonitor == nil, globalOutsideClickMonitor == nil else { return }
         let events: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        let panel = hubPanel
-        localOutsideClickMonitor = NSEvent.addLocalMonitorForEvents(matching: events) { [weak self, weak panel] event in
-            if let panel, event.window !== panel {
-                self?.pointerClickedOutsideHub()
-            }
+        localOutsideClickMonitor = NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
+            self?.pointerClicked(in: event.window)
             return event
         }
         globalOutsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] _ in
@@ -467,6 +476,24 @@ final class NotchShellController {
     /// 面板可见时，进出由面板自己的跟踪区报，热区不再插话。
     static func shouldReportHotZoneExit(hubVisible: Bool, pointerInsideHub: Bool) -> Bool {
         !(hubVisible && pointerInsideHub)
+    }
+
+    /// 本地点击是否落在 Workbench 窗口树之外。
+    ///
+    /// `HubPanel` 本身以及挂在它下面的 Popover、sheet 等附属窗口都属于工作台内部。
+    /// 只有完全不在这条窗口链上的点击才算外部点击。
+    static func shouldCollapseForOutsideClick(
+        eventWindow: NSWindow?,
+        hubPanel: NSWindow?
+    ) -> Bool {
+        guard let eventWindow, let hubPanel else { return false }
+        var candidate: NSWindow? = eventWindow
+        var visited: Set<ObjectIdentifier> = []
+        while let window = candidate, visited.insert(ObjectIdentifier(window)).inserted {
+            if window === hubPanel { return false }
+            candidate = window.parent ?? window.sheetParent
+        }
+        return true
     }
 
     // MARK: - 计时
