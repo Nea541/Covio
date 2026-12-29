@@ -6,8 +6,9 @@ import SwiftUI
 /// 面板窗口的尺寸在屏幕变化时固定下来。展开与收起只改内容的高度，
 /// 所以视觉上是一条从顶部垂下来的窗帘。
 ///
-/// 顶栏是悬浮在内容上的功能层。内容延伸到顶栏背后，并从顶栏下方开始首屏排版。
-/// 顶栏不绘制独立底材，导航控件直接叠在内容层的同一 surface 上。
+/// 顶栏通过 `safeAreaBar` 占据内容顶部的安全区。内容延伸到顶栏背后，并从顶栏下方
+/// 开始首屏排版。滚动内容进入顶栏区域时由系统 soft scroll edge effect 提供遮罩，
+/// 避免内容与搜索框、页签文字直接重叠。
 /// 视觉关系参考 macOS 26 Tahoe 的 Apple Maps。
 /// 顶栏与菜单栏之间留一条 11 点的缝，收起时不会先露出空板。
 ///
@@ -31,6 +32,8 @@ struct HubView: View {
     var onOpenSettings: ((SettingsSearchHit?) -> Void)? = nil
     /// 预览与测试没有运行时，用这个语言取文案。
     var previewLanguage: AppLanguage = CopyLocale.language
+    /// 内容滚入顶栏后的遮罩强度，0 表示尚未重叠，1 表示完全显示。
+    @State private var navigationMaskIntensity: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,18 +96,16 @@ struct HubView: View {
 
     /// 内容层与悬浮的导航控件。
     ///
-    /// 内容区先铺满整个面板。顶栏控件最后叠在内容之上，所以内容在视觉与布局上
-    /// 都延伸到导航层背后。顶栏控件不创建第二层面板底材。
+    /// 内容区铺满整个面板。顶栏控件放在系统 `safeAreaBar` 中，由系统为滚动内容
+    /// 保留顶部安全区并绘制 soft scroll edge effect；内容仍延伸到导航层背后。
+    /// 顶栏不创建常驻的第二层底材。
     private var navigationLayers: some View {
         ZStack(alignment: .top) {
             // 底板独立成背景层。它不能进入下面的 GlassEffectContainer，
             // 否则大底板会与导航控件的局部玻璃合并，干扰控件文字。
             plateLayer
             GlassEffectContainer(spacing: 0) {
-                ZStack(alignment: .top) {
-                    contentArea
-                    topBarLayer
-                }
+                contentArea
             }
         }
         .frame(width: HubMetrics.panelWidth, height: plateStackHeight, alignment: .top)
@@ -171,11 +172,17 @@ struct HubView: View {
         else { workbench.pointerExited(destination) }
     }
 
-    /// 内容层铺满整个面板，顶栏叠在它上方。
+    /// 内容层铺满整个面板，顶栏通过 safeAreaBar 固定在内容顶部。
     ///
     /// 内容底材默认走 Liquid Glass。卡片叠在内容层里，不带着色。
     private var contentArea: some View {
         contentColumn
+            .safeAreaBar(edge: .top, spacing: 0) {
+                topBarLayer
+                    .background {
+                        WorkbenchNavigationMask(intensity: navigationMaskIntensity)
+                    }
+            }
             .frame(width: HubMetrics.panelWidth, height: plateStackHeight, alignment: .top)
     }
 
@@ -209,6 +216,13 @@ struct HubView: View {
             .frame(width: HubMetrics.panelWidth, alignment: .topLeading)
         }
         .scrollIndicators(.never)
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            let overlap = geometry.contentOffset.y + geometry.contentInsets.top
+            return min(1, max(0, overlap / HubMetrics.panelPadding))
+        } action: { _, intensity in
+            navigationMaskIntensity = intensity
+        }
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
@@ -295,6 +309,44 @@ struct HubView: View {
                 onDelete: { workbench.removeWidget(id: $0) }
             )
         }
+    }
+}
+
+/// 滚动内容进入顶栏区域时使用的顶部遮罩。
+///
+/// 系统 soft scroll edge effect 负责模糊与内容淡出；这里再叠一层自适应材质渐变，
+/// 保证搜索框和页签文字在亮色、深色与“降低透明度”辅助功能下都保持清晰。
+private struct WorkbenchNavigationMask: View {
+    let intensity: CGFloat
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let alpha = min(1, max(0, intensity))
+        ZStack {
+            if reduceTransparency {
+                MacTheme.surface
+            } else {
+                Rectangle().fill(.ultraThinMaterial)
+            }
+            LinearGradient(
+                stops: [
+                    .init(
+                        color: MacTheme.surface.opacity((reduceTransparency ? 0.95 : 0.86) * alpha),
+                        location: 0
+                    ),
+                    .init(
+                        color: MacTheme.surface.opacity((reduceTransparency ? 0.90 : 0.78) * alpha),
+                        location: 0.70
+                    ),
+                    .init(color: MacTheme.surface.opacity(0), location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .opacity(alpha > 0 ? 1 : 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

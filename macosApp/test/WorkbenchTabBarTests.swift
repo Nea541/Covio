@@ -242,6 +242,94 @@ final class WorkbenchTabBarTests: XCTestCase {
             XCTAssertFalse(copy.zhHans.isEmpty, "\(copy.key ?? "?") 缺中文")
         }
     }
+
+    /// 顶栏由系统 safeAreaBar 固定，并通过 soft scroll edge effect 遮挡滚动内容。
+    func testWorkbenchUsesTheSystemTopScrollEdgeMask() throws {
+        let root = Self.repositoryRoot
+        let source = try String(
+            contentsOf: root.appendingPathComponent("macosApp/src/Hub/HubView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains(".safeAreaBar(edge: .top, spacing: 0)"))
+        XCTAssertTrue(source.contains(".scrollEdgeEffectStyle(.soft, for: .top)"))
+        XCTAssertTrue(source.contains("WorkbenchNavigationMask"))
+        XCTAssertTrue(source.contains(".ultraThinMaterial"))
+        XCTAssertTrue(source.contains("accessibilityReduceTransparency"))
+
+        let size = CGSize(width: 1_120, height: 760)
+        let host = NSHostingView(
+            rootView: HubViewTestRoot(
+                geometry: ScreenGeometry(
+                    frame: CGRect(origin: .zero, size: size),
+                    visibleFrame: CGRect(origin: .zero, size: size),
+                    safeAreaTop: 0,
+                    notch: nil
+                )
+            )
+        )
+        host.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.setFrameOrigin(NSPoint(x: -5_000, y: -5_000))
+        window.contentView = host
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        host.layoutSubtreeIfNeeded()
+        defer { window.orderOut(nil) }
+
+        let scroll = try XCTUnwrap(Self.firstScrollView(in: host))
+        XCTAssertEqual(scroll.safeAreaInsets.top, HubMetrics.tabBarHeight)
+        XCTAssertEqual(scroll.contentInsets.top, HubMetrics.tabBarHeight)
+        let pocket = try XCTUnwrap(
+            Self.firstView(in: scroll) { String(describing: type(of: $0)).contains("ScrollPocket") }
+        )
+        XCTAssertEqual(pocket.frame.height, HubMetrics.tabBarHeight)
+    }
+
+    private static func firstScrollView(in view: NSView) -> NSScrollView? {
+        if let scroll = view as? NSScrollView { return scroll }
+        for child in view.subviews {
+            if let found = firstScrollView(in: child) { return found }
+        }
+        return nil
+    }
+
+    private static func firstView(
+        in view: NSView,
+        where matches: (NSView) -> Bool
+    ) -> NSView? {
+        if matches(view) { return view }
+        for child in view.subviews {
+            if let found = firstView(in: child, where: matches) { return found }
+        }
+        return nil
+    }
+}
+
+@MainActor
+private struct HubViewTestRoot: View {
+    let geometry: ScreenGeometry
+    private let workbench = WorkbenchModel()
+    private let chrome = HubChromeModel()
+
+    var body: some View {
+        HubView(
+            geometry: geometry,
+            isExpanded: true,
+            reduceMotion: true,
+            hubState: .open,
+            outputState: .ready,
+            workbench: workbench,
+            chrome: chrome,
+            runtime: nil,
+            previewLanguage: .english
+        )
+    }
 }
 
 /// 页签拖动排序的换算。

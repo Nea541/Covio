@@ -75,9 +75,11 @@ enum HubMetrics {
 
     /// 内容列的顶部内边距。首屏内容从导航层下方开始。
     ///
-    /// 导航层叠在内容上。滚动后，内容可以从导航层背后经过。
+    /// `safeAreaBar` 已为顶栏保留 46 点顶部安全区；这里只保留顶栏与首屏内容之间的
+    /// 11 点留白和内容板自身的 24 点内边距。滚动后内容从顶栏背后经过，并由系统
+    /// soft scroll edge effect 绘制顶部遮罩。
     static var contentTopPadding: CGFloat {
-        tabBarHeight + navigationContentGap + panelPadding
+        navigationContentGap + panelPadding
     }
 
     /// 顶栏横向内边距。

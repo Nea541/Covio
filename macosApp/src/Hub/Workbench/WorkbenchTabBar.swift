@@ -1,5 +1,18 @@
 import SwiftUI
 
+#if DEBUG
+private struct WorkbenchNavigationForceMaterialKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var workbenchNavigationForceMaterial: Bool {
+        get { self[WorkbenchNavigationForceMaterialKey.self] }
+        set { self[WorkbenchNavigationForceMaterialKey.self] = newValue }
+    }
+}
+#endif
+
 /// 顶栏上的一个工作区。
 ///
 /// 视图不直接拿桥接层的 `PaneInstance`：名字随时可能被配置改掉。
@@ -42,6 +55,8 @@ struct TabReorderState {
 
 /// 挂帘顶部的横向页签栏。合同 `component/tab-bar`，`nativeSize` 是 960 × 46。
 ///
+/// 顶栏由 `safeAreaBar` 放在内容顶部安全区，滚动穿过时使用系统 soft scroll edge effect。
+///
 /// 左端固定是搜索框，紧挨着首页入口，中间是工作区页签，右端是当前页的动作。
 /// 导航按钮默认透明。选中态使用淡强调色 regular 玻璃。
 /// 指针悬停与键盘焦点使用 regular 玻璃，并叠加高对比焦点环。
@@ -79,6 +94,9 @@ struct WorkbenchTabBar: View {
     @FocusState private var searchFocused: Bool
     /// 选中玻璃的身份。切换页签时让同一个玻璃形状完成 transition。
     @Namespace private var selectionNamespace
+    #if DEBUG
+    @Environment(\.workbenchNavigationForceMaterial) private var forceMaterial
+    #endif
     var body: some View {
         HStack(spacing: HubMetrics.tabBarItemGap) {
             searchField
@@ -103,7 +121,7 @@ struct WorkbenchTabBar: View {
     /// 固定在搜索框右侧，不参与排序，也不随页签滚动。
     private var homeEntry: some View {
         let isSelected = destination == .home
-        return Button {
+        let button = Button {
             withAnimation(selectionAnimation) {
                 onHome()
             }
@@ -113,24 +131,29 @@ struct WorkbenchTabBar: View {
         }
         .buttonStyle(.plain)
         .focused($focusedTarget, equals: .home)
-        .glassEffect(navigationGlass(for: .home, isSelected: isSelected), in: .capsule)
-        .glassEffectID(isSelected ? Self.selectionGlassID : nil, in: selectionNamespace)
-        .glassEffectTransition(.matchedGeometry)
-        .overlay { navigationFocusRing(for: .home) }
-        .animation(selectionAnimation, value: isSelected)
         .accessibilityLabel(ContractCopy.copyHubActionHome.text(for: language))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .onHover { inside in
             hoveredTarget = inside ? .home : nil
             onHover(.home, inside)
         }
+        return navigationSurface(
+            button,
+            target: .home,
+            isSelected: isSelected,
+            previewFill: navigationPreviewFill(for: .home, isSelected: isSelected)
+        )
+        .glassEffectID(isSelected ? Self.selectionGlassID : nil, in: selectionNamespace)
+        .glassEffectTransition(.matchedGeometry)
+        .overlay { navigationFocusRing(for: .home) }
+        .animation(selectionAnimation, value: isSelected)
     }
 
     // MARK: - 搜索
 
     /// 固定在左端。搜索优先于首页入口，符合 macOS 工具条的阅读顺序。
     private var searchField: some View {
-        HStack(spacing: MacTheme.space2) {
+        let field = HStack(spacing: MacTheme.space2) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(MacTheme.textSecondary)
@@ -173,11 +196,11 @@ struct WorkbenchTabBar: View {
         .padding(.leading, MacTheme.space3)
         .padding(.trailing, MacTheme.space2)
         .frame(width: HubMetrics.searchFieldWidth, height: HubMetrics.searchFieldHeight)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .overlay { searchFocusRing }
-        .opacity(isEditing ? 0.6 : 1)
-        .accessibilityLabel(placeholder)
-        .background {
+        return searchSurface(field)
+            .overlay { searchFocusRing }
+            .opacity(isEditing ? 0.6 : 1)
+            .accessibilityLabel(placeholder)
+            .background {
             Button("") {
                 searchFocused = true
             }
@@ -228,7 +251,8 @@ struct WorkbenchTabBar: View {
 
     private func tab(_ pane: PaneItem) -> some View {
         let isSelected = destination == .pane(id: pane.id)
-        return Button {
+        let target = NavigationGlassTarget.pane(pane.id)
+        let button = Button {
             guard !isEditing else { return }
             withAnimation(selectionAnimation) {
                 onSelect(pane.id)
@@ -239,11 +263,6 @@ struct WorkbenchTabBar: View {
         }
         .buttonStyle(.plain)
         .focused($focusedTarget, equals: .pane(pane.id))
-        .glassEffect(navigationGlass(for: .pane(pane.id), isSelected: isSelected), in: .capsule)
-        .glassEffectID(isSelected ? Self.selectionGlassID : nil, in: selectionNamespace)
-        .glassEffectTransition(.matchedGeometry)
-        .overlay { navigationFocusRing(for: .pane(pane.id)) }
-        .animation(selectionAnimation, value: isSelected)
         .accessibilityLabel(pane.title)
         .accessibilityHint(pane.tab.summary.text(for: language))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
@@ -252,6 +271,16 @@ struct WorkbenchTabBar: View {
             onHover(.pane(id: pane.id), inside)
         }
         .gesture(isEditing ? reorderGesture(pane: pane) : nil)
+        return navigationSurface(
+            button,
+            target: target,
+            isSelected: isSelected,
+            previewFill: navigationPreviewFill(for: target, isSelected: isSelected)
+        )
+        .glassEffectID(isSelected ? Self.selectionGlassID : nil, in: selectionNamespace)
+        .glassEffectTransition(.matchedGeometry)
+        .overlay { navigationFocusRing(for: .pane(pane.id)) }
+        .animation(selectionAnimation, value: isSelected)
     }
 
     private var selectionAnimation: Animation? {
@@ -285,6 +314,57 @@ struct WorkbenchTabBar: View {
         }
         .padding(.horizontal, HubMetrics.tabHPadding)
         .frame(width: HubMetrics.tabWidth, height: HubMetrics.tabHeight)
+    }
+
+    @ViewBuilder
+    private func navigationSurface<Content: View>(
+        _ content: Content,
+        target: NavigationGlassTarget,
+        isSelected: Bool,
+        previewFill: Color?
+    ) -> some View {
+        #if DEBUG
+        if forceMaterial {
+            content.background {
+                if let previewFill {
+                    Capsule(style: .continuous).fill(previewFill)
+                }
+            }
+        } else {
+            content.glassEffect(navigationGlass(for: target, isSelected: isSelected), in: .capsule)
+        }
+        #else
+        content.glassEffect(navigationGlass(for: target, isSelected: isSelected), in: .capsule)
+        #endif
+    }
+
+    @ViewBuilder
+    private func searchSurface<Content: View>(_ content: Content) -> some View {
+        #if DEBUG
+        if forceMaterial {
+            content.background {
+                Capsule(style: .continuous).fill(MacTheme.material)
+            }
+        } else {
+            content.glassEffect(.regular.interactive(), in: .capsule)
+        }
+        #else
+        content.glassEffect(.regular.interactive(), in: .capsule)
+        #endif
+    }
+
+    private func navigationPreviewFill(
+        for target: NavigationGlassTarget,
+        isSelected: Bool
+    ) -> Color? {
+        #if DEBUG
+        guard forceMaterial else { return nil }
+        if isSelected { return MacTheme.accent }
+        if hoveredTarget == target || focusedTarget == target {
+            return MacTheme.accent.opacity(0.35)
+        }
+        #endif
+        return nil
     }
 
     /// 导航高亮使用原生 regular Liquid Glass。未选中且未交互时保持透明。
@@ -350,16 +430,21 @@ struct WorkbenchTabBar: View {
     }
 
     private func pageActionButton(_ action: LocalizedCopy) -> some View {
-        Button(action: onPageAction) {
+        let button = Button(action: onPageAction) {
             pageActionLabel(action)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .focused($focusedTarget, equals: .pageAction)
-        .glassEffect(navigationGlass(for: .pageAction, isSelected: false), in: .capsule)
-        .overlay { navigationFocusRing(for: .pageAction) }
         .accessibilityLabel(action.text(for: language))
         .onHover { hoveredTarget = $0 ? .pageAction : nil }
+        return navigationSurface(
+            button,
+            target: .pageAction,
+            isSelected: false,
+            previewFill: navigationPreviewFill(for: .pageAction, isSelected: false)
+        )
+        .overlay { navigationFocusRing(for: .pageAction) }
     }
 
     private func pageActionLabel(_ action: LocalizedCopy) -> some View {

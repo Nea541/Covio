@@ -51,15 +51,16 @@ final class HubMetricsTests: XCTestCase {
         }
     }
 
-    /// 首屏内容在导航层下方开始。内容仍可滚动到导航层背后。
+    /// 顶栏由 safeAreaBar 保留 46 点安全区；内容列只补顶栏下方的留白与内边距。
     func testTheContentStartsBelowTheNavigationLayer() {
         XCTAssertEqual(
             HubMetrics.contentTopPadding,
-            HubMetrics.tabBarHeight
-                + HubMetrics.navigationContentGap
-                + HubMetrics.panelPadding
+            HubMetrics.navigationContentGap + HubMetrics.panelPadding
         )
-        XCTAssertGreaterThan(HubMetrics.contentTopPadding, HubMetrics.tabBarHeight)
+        XCTAssertEqual(
+            HubMetrics.tabBarHeight + HubMetrics.contentTopPadding,
+            HubMetrics.tabBarHeight + HubMetrics.navigationContentGap + HubMetrics.panelPadding
+        )
     }
 
     /// 页面自然高度加上顶栏与菜单栏之间的缝。这个值不决定窗口尺寸。
