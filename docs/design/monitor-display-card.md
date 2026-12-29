@@ -52,8 +52,14 @@ Power card 继续管理电池、适配器、热状态、低电量模式、安全
 
 ## Popover
 
-popover 只承载第一段和第二段之外的动作与设置。
-popover 不重复屏幕状态、亮度、显示功耗、外接屏数量、分辨率和刷新率。
+存在运行时模型时，Screen 卡与 Power 卡打开同一个 `ScreenPowerControlPanel` 紧凑表单。
+表单宽度固定为 `460` 点，高度限制在 `420` 到 `660` 点之间并随内容滚动。
+屏幕动作和合盖规则与电源状态、充电上限、开盖规则、最近活动同处一个 grouped `Form`。
+popover 使用固定头部，标题和关闭按钮保持单行；关闭按钮为 `28 × 28` 点。
+内容不嵌套额外卡片，也不在内容层重复应用 Liquid Glass。
+
+没有运行时模型时，popover 回退为只读 grouped form。
+只读表单显示状态、亮度、显示功耗、外接屏数量、分辨率和刷新率。
 
 ### 屏幕操作
 
@@ -78,13 +84,14 @@ popover 不重复屏幕状态、亮度、显示功耗、外接屏数量、分辨
 - `Settings > Lid` 不再保留重复开关。
 - 选中电池路径时，卡片显示耗电警告。
 
-### Popover 材质
+### Popover 组件
 
-- popover 外壳使用系统原生 regular Liquid Glass。
-- 内容卡使用标准 thin material，不使用 Liquid Glass。
-- 屏幕操作使用原生 GlassButtonStyle。
-- 减少透明度或增强对比时，内容卡回退为不透明 surface。
-- 多个操作按钮放入 `GlassEffectContainer`，保持系统合并与交互反馈。
+- popover 外壳使用系统原生材质。
+- 配置项使用原生 `Toggle`、`Picker`、`Button`、`Slider` 和 `DisclosureGroup`。
+- 屏幕操作使用原生 bordered 按钮。
+- 长说明放在 Section footer 或 `.help` 中。
+- 警告和错误使用图标加文字，不只依赖颜色。
+- 高级规则和最近活动默认收起。
 
 | 模式 | 行为 |
 | --- | --- |
@@ -122,10 +129,9 @@ Covio 不依赖 `caffeinate`、Sunshine 或其它外部工具保持显示器唤�
 - 合盖策略按电源状态自动申请和释放租约。
 - 合盖策略被安全护栏否决时，界面显示原因。
 - popover 打开期间，Hub 保持展开。
-- 屏幕操作使用原生 `.glass` 按钮样式。
-- 屏幕操作按钮至少有 44 点命中高度。
+- 屏幕操作使用原生 bordered 按钮。
+- 关闭按钮命中区为 `28 × 28` 点；其他原生控件命中区不小于 `20` 点。
 - 状态同时使用文字和图标。
-- 减少透明度或增强对比时，内容卡使用不透明表面。
 - macOS 继续负责主动锁屏、Wake 后的身份验证和密码策略。
 - 黑屏合盖租约生效时，Covio 阻止空闲显示睡眠和自动空闲锁屏。
 - Covio 不绕过密码。
@@ -144,7 +150,13 @@ Covio 不依赖 `caffeinate`、Sunshine 或其它外部工具保持显示器唤�
 
 ## 视觉验收
 
-### #523 当前视觉
+### #816 当前视觉
+
+Screen 卡与 Power 卡共用同一套紧凑表单，截图见 [Monitor 电源卡片](monitor-power-card.md) 的 #816 当前视觉。
+
+无运行时模型时的只读 Screen 回退表单不再嵌套内容卡，使用与主表单一致的 grouped Form 和固定头部。
+
+### #523 历史视觉
 
 屏幕卡片现在复用 Monitor 卡片的主数值环和摘要行。
 

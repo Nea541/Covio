@@ -16,7 +16,6 @@ struct MonitorPreviewRoot: View {
     let runsSampling: Bool
     let powerModel: (any PowerManagementModel)?
     let powerPopoverInitiallyPresented: Bool
-    let powerPopoverInitialTab: MonitorPowerDetailTab
     let displayPopoverInitiallyPresented: Bool
     let width: CGFloat?
     let height: CGFloat?
@@ -28,7 +27,6 @@ struct MonitorPreviewRoot: View {
         runsSampling: Bool = true,
         powerModel: (any PowerManagementModel)? = nil,
         powerPopoverInitiallyPresented: Bool = false,
-        powerPopoverInitialTab: MonitorPowerDetailTab = .details,
         displayPopoverInitiallyPresented: Bool = false,
         language: AppLanguage = .simplifiedChinese,
         width: CGFloat? = nil,
@@ -41,7 +39,6 @@ struct MonitorPreviewRoot: View {
         self.runsSampling = runsSampling
         self.powerModel = powerModel
         self.powerPopoverInitiallyPresented = powerPopoverInitiallyPresented
-        self.powerPopoverInitialTab = powerPopoverInitialTab
         self.displayPopoverInitiallyPresented = displayPopoverInitiallyPresented
         self.width = width
         self.height = height
@@ -59,7 +56,6 @@ struct MonitorPreviewRoot: View {
             initialPowerHistory: powerHistory,
             runsSampling: runsSampling,
             powerPopoverInitiallyPresented: powerPopoverInitiallyPresented,
-            powerPopoverInitialTab: powerPopoverInitialTab,
             displayPopoverInitiallyPresented: displayPopoverInitiallyPresented
         )
         .frame(height: bodyHeight)
@@ -72,7 +68,7 @@ struct MonitorPreviewRoot: View {
 /// 电源管理面的固定样本。只用于调试预览，不执行系统动作。
 @MainActor
 @Observable
-final class PowerPreviewModel: PowerManagementModel {
+final class PowerPreviewModel: PowerManagementModel, ChargeLimitControlModel {
     let language: AppLanguage
     var sleepProtectionEnabled = true
     var powerConfig: PowerConfig
@@ -94,6 +90,9 @@ final class PowerPreviewModel: PowerManagementModel {
     var appState: AppState = AppRuntime.initialState(enabled: true)
     var statusMessage: String?
     var busy = false
+    var chargeLimitEnabled = true
+    var chargeLimitPercent: Int32 = 85
+    var chargeLimitActiveDischarge = false
 
     init() {
         language = AppLanguage(
@@ -264,6 +263,65 @@ final class PowerPreviewModel: PowerManagementModel {
 
     func openDisplaySettings() {}
 
+    var chargeLimitStatus: ChargeLimitHelperStatus? {
+        let current = Int(observation.batteryPercent ?? 0)
+        let limit = Int(chargeLimitPercent)
+        let phase: String
+        let target: Int?
+        if !chargeLimitEnabled {
+            phase = "off"
+            target = nil
+        } else if chargeLimitActiveDischarge {
+            target = limit
+            if current >= limit + 2 {
+                phase = "discharging"
+            } else if current >= limit {
+                phase = "holding"
+            } else {
+                phase = "charging"
+            }
+        } else if current > limit {
+            phase = "aboveLimit"
+            target = current
+        } else if current == limit {
+            phase = "holding"
+            target = limit
+        } else {
+            phase = "charging"
+            target = limit
+        }
+        return ChargeLimitHelperStatus(
+            enabled: chargeLimitEnabled,
+            userLimitPercent: limit,
+            targetPercent: target,
+            chargingLatch: false,
+            phase: phase,
+            bypassEngaged: false,
+            originalFeatureState: nil,
+            originalLimitPercent: nil,
+            originalOptimizedChargingEnabled: nil,
+            activeDischargeEnabled: chargeLimitActiveDischarge,
+            activeDischargeSupported: true
+        )
+    }
+
+    func refreshChargeLimitStatusInBackground() {}
+
+    @discardableResult
+    func applyChargeLimit(_ percent: Int, activeDischarge: Bool) -> Bool {
+        chargeLimitEnabled = true
+        chargeLimitPercent = Int32(percent)
+        chargeLimitActiveDischarge = activeDischarge
+        return true
+    }
+
+    @discardableResult
+    func restoreChargeLimit() -> Bool {
+        chargeLimitEnabled = false
+        chargeLimitActiveDischarge = false
+        return true
+    }
+
     private func copyPower(
         enabled: Bool? = nil,
         adapter: Bool? = nil,
@@ -381,33 +439,23 @@ enum MonitorPowerDetailRenderer {
 
         let colorScheme: ColorScheme = ProcessInfo.processInfo.environment["AppleInterfaceStyle"]?
             .lowercased() == "dark" ? .dark : .light
-        let content = MonitorPowerDetailPanel(
-            power: power,
-            history: powerHistory,
-            language: .simplifiedChinese,
-            reduceMotion: false,
-            runtime: nil,
-            powerModel: nil,
-            onOpenApp: { _ in },
-            onClose: {}
+        let dark = colorScheme == .dark
+        return await MonitorFanPreviewSnapshot.write(
+            MonitorPowerDetailPanel(
+                power: power,
+                history: powerHistory,
+                language: .simplifiedChinese,
+                onOpenApp: { _ in },
+                onClose: {}
+            )
+            .padding(24)
+            .background(MacTheme.canvas)
+            .environment(\.colorScheme, colorScheme),
+            size: CGSize(width: 512, height: 708),
+            path: path,
+            dark: dark,
+            glassMode: .material
         )
-        .environment(\.colorScheme, colorScheme)
-        .padding(24)
-        .background(MacTheme.canvas)
-
-        let renderer = ImageRenderer(content: content)
-        renderer.scale = 2
-        guard let image = renderer.nsImage,
-              let tiff = image.tiffRepresentation,
-              let bitmap = NSBitmapImageRep(data: tiff),
-              let png = bitmap.representation(using: .png, properties: [:])
-        else { return false }
-        do {
-            try png.write(to: URL(fileURLWithPath: path), options: .atomic)
-            return true
-        } catch {
-            return false
-        }
     }
 }
 
@@ -421,16 +469,10 @@ struct PowerPopoverPreviewRoot: View {
         ZStack {
             MacTheme.canvas
                 .ignoresSafeArea()
-            MonitorPowerDetailPanel(
-                power: MonitorPowerPreviewFixtures.power,
-                history: MonitorPowerHistory(),
-                language: powerModel.language,
-                reduceMotion: false,
-                runtime: nil,
-                powerModel: powerModel,
-                initialTab: .power,
-                onOpenApp: { _ in },
-                onClose: {}
+            ScreenPowerControlPanel(
+                model: powerModel,
+                onClose: {},
+                panelHeightOverride: max(420, height - 48)
             )
             .padding(24)
         }
@@ -452,10 +494,10 @@ enum PowerPreviewRenderer {
             : .large
         let width = Double(
             ProcessInfo.processInfo.environment["COVIO_POWER_RENDER_WIDTH"] ?? ""
-        ) ?? 620
+        ) ?? 512
         let height = Double(
             ProcessInfo.processInfo.environment["COVIO_POWER_RENDER_HEIGHT"] ?? ""
-        ) ?? 848
+        ) ?? 708
         let model = PowerPreviewModel()
         return await MonitorFanPreviewSnapshot.write(
             PowerPopoverPreviewRoot(
@@ -483,7 +525,7 @@ struct ScreenPowerPreviewRoot: View {
         ScreenPowerControlPanel(
             model: model,
             onClose: {},
-            panelHeightOverride: max(520, height - 48)
+            panelHeightOverride: max(420, height - 48)
         )
             .padding(24)
             .background(MacTheme.canvas)
@@ -506,10 +548,10 @@ enum ScreenPowerPreviewRenderer {
                 : .large
         let width = Double(
             ProcessInfo.processInfo.environment["COVIO_SCREEN_POWER_RENDER_WIDTH"] ?? ""
-        ) ?? 688
+        ) ?? 512
         let height = Double(
             ProcessInfo.processInfo.environment["COVIO_SCREEN_POWER_RENDER_HEIGHT"] ?? ""
-        ) ?? 808
+        ) ?? 700
         let model = PowerPreviewModel()
         if ProcessInfo.processInfo.environment["COVIO_SCREEN_POWER_PREVIEW_CLOSED"] == "1" {
             var observation = model.observation
@@ -606,12 +648,15 @@ struct MonitorFanPreviewRoot: View {
 
     static var renderHeight: CGFloat {
         if scenario == "system-control" {
-            return 300
+            return 440
         }
-        if scenario == "temperature-rules-advanced" {
-            return 760
+        if scenario == "manual-sync" {
+            return 660
         }
-        return 600
+        if scenario == "sensors" || scenario == "temperature-rules-advanced" {
+            return 660
+        }
+        return 660
     }
 
     private static var usesTemperatureRules: Bool {
@@ -692,12 +737,11 @@ struct MonitorFanPreviewRoot: View {
             reading: MonitorFanPreviewFixtures.reading,
             language: Self.language,
             model: model,
-            scrollsContent: Self.scenario == "sensors",
             rendersForSnapshot: !Self.livePreview,
             sensorsInitiallyExpanded: Self.scenario == "sensors",
-            advancedInitiallyExpanded: Self.scenario == "temperature-rules-advanced"
+            advancedInitiallyExpanded: Self.scenario == "temperature-rules-advanced",
+            panelHeightOverride: Self.renderHeight
         )
-        .frame(width: 420, alignment: .topLeading)
 
         if Self.livePreview {
             popover
@@ -855,7 +899,7 @@ enum MonitorFanDetailRenderer {
         return await MonitorFanPreviewSnapshot.write(
             MonitorFanPreviewRoot()
                 .environment(\.colorScheme, dark ? .dark : .light),
-            size: CGSize(width: 420, height: MonitorFanPreviewRoot.renderHeight),
+            size: CGSize(width: MonitorPopoverMetrics.width, height: MonitorFanPreviewRoot.renderHeight),
             path: path,
             dark: dark
         )
@@ -902,7 +946,7 @@ final class MonitorPreviewWindowController: NSWindowController {
         let previewHeight = showsDisplayPopover
             ? 1_040
             : showsPowerPopover
-                ? MonitorPowerDetailLayoutPolicy.fullHeight + 100
+                ? MonitorPopoverMetrics.maximumHeight + 100
                 : HubMetrics.monitorBodyHeight + HubMetrics.panelPadding * 2
         let window = NSWindow(
             contentRect: NSRect(
@@ -933,7 +977,6 @@ final class MonitorPreviewWindowController: NSWindowController {
                 runsSampling: !(showsPowerPopover || showsDisplayPopover),
                 powerModel: powerModel,
                 powerPopoverInitiallyPresented: showsPowerPopover,
-                powerPopoverInitialTab: .power,
                 displayPopoverInitiallyPresented: showsDisplayPopover,
                 language: powerModel.language,
                 height: previewHeight
@@ -953,7 +996,7 @@ final class MonitorPreviewWindowController: NSWindowController {
 @MainActor
 final class PowerPopoverPreviewWindowController: NSWindowController {
     init(powerModel: any PowerManagementModel) {
-        let size = CGSize(width: 620, height: 848)
+        let size = CGSize(width: 512, height: 708)
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable],
