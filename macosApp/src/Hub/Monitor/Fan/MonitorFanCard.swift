@@ -336,13 +336,13 @@ struct MonitorFanPopover: View {
         }
         let preferred: CGFloat
         if model.configuration.selectedPreset == .system {
-            preferred = 420
+            preferred = 440
         } else if advancedExpanded {
             preferred = 660
         } else if model.configuration.selectedPreset == .manual {
             preferred = 560
         } else {
-            preferred = 620
+            preferred = 660
         }
         return MonitorPopoverMetrics.height(override: preferred)
     }
@@ -397,13 +397,20 @@ struct MonitorFanPopover: View {
 
     private var readingsSection: some View {
         Section {
-            ForEach(reading.units) { fan in
-                fanReadingRow(fan)
+            VStack(alignment: .leading, spacing: MacTheme.space2) {
+                ForEach(Array(reading.units.enumerated()), id: \.element.id) { offset, fan in
+                    if offset > 0 {
+                        Divider()
+                    }
+                    fanReadingRow(fan)
+                }
+                Divider()
+                LabeledContent(ContractCopy.copyMonitorFanControlTemperature.text(for: language)) {
+                    Text(MonitorFanFormat.temperature(controlTemperature))
+                        .monospacedDigit()
+                }
             }
-            LabeledContent(ContractCopy.copyMonitorFanControlTemperature.text(for: language)) {
-                Text(MonitorFanFormat.temperature(controlTemperature))
-                    .monospacedDigit()
-            }
+            .padding(.vertical, 2)
         } footer: {
             if let helperNoticeMessage {
                 MonitorFormNotice(message: helperNoticeMessage, kind: .warning)
@@ -415,16 +422,25 @@ struct MonitorFanPopover: View {
         let fraction = fan.usageFraction
         let percent = fraction.map(MonitorFormat.percent) ?? "—"
         let target = displayedTargetRPM(for: fan)
-        return VStack(alignment: .leading, spacing: 5) {
+        return VStack(alignment: .leading, spacing: 4) {
             LabeledContent(fanDisplayName(fan)) {
                 Text("\(percent) · \(MonitorFanFormat.rpm(fan.rpm))")
                     .foregroundStyle(MacTheme.textSecondary)
                     .monospacedDigit()
             }
-            ProgressView(value: min(1, max(0, fraction ?? 0)), total: 1)
-                .progressViewStyle(.linear)
-                .tint(MonitorFanPresetStyle.accent)
-                .accessibilityHidden(true)
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(MacTheme.textSecondary.opacity(0.16))
+                    Capsule()
+                        .fill(MonitorFanPresetStyle.accent)
+                        .frame(
+                            width: geometry.size.width * min(1, max(0, fraction ?? 0))
+                        )
+                }
+            }
+            .frame(height: 4)
+            .accessibilityHidden(true)
             Text("\(ContractCopy.copyMonitorFanTarget.text(for: language)) \(MonitorFanFormat.targetRPM(target))")
                 .font(.caption2)
                 .foregroundStyle(MacTheme.textSecondary)

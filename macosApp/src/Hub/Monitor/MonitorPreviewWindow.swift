@@ -439,30 +439,23 @@ enum MonitorPowerDetailRenderer {
 
         let colorScheme: ColorScheme = ProcessInfo.processInfo.environment["AppleInterfaceStyle"]?
             .lowercased() == "dark" ? .dark : .light
-        let content = MonitorPowerDetailPanel(
-            power: power,
-            history: powerHistory,
-            language: .simplifiedChinese,
-            onOpenApp: { _ in },
-            onClose: {}
+        let dark = colorScheme == .dark
+        return await MonitorFanPreviewSnapshot.write(
+            MonitorPowerDetailPanel(
+                power: power,
+                history: powerHistory,
+                language: .simplifiedChinese,
+                onOpenApp: { _ in },
+                onClose: {}
+            )
+            .padding(24)
+            .background(MacTheme.canvas)
+            .environment(\.colorScheme, colorScheme),
+            size: CGSize(width: 512, height: 708),
+            path: path,
+            dark: dark,
+            glassMode: .material
         )
-        .environment(\.colorScheme, colorScheme)
-        .padding(24)
-        .background(MacTheme.canvas)
-
-        let renderer = ImageRenderer(content: content)
-        renderer.scale = 2
-        guard let image = renderer.nsImage,
-              let tiff = image.tiffRepresentation,
-              let bitmap = NSBitmapImageRep(data: tiff),
-              let png = bitmap.representation(using: .png, properties: [:])
-        else { return false }
-        do {
-            try png.write(to: URL(fileURLWithPath: path), options: .atomic)
-            return true
-        } catch {
-            return false
-        }
     }
 }
 
@@ -655,15 +648,15 @@ struct MonitorFanPreviewRoot: View {
 
     static var renderHeight: CGFloat {
         if scenario == "system-control" {
-            return 420
+            return 440
         }
         if scenario == "manual-sync" {
-            return 600
+            return 560
         }
         if scenario == "sensors" || scenario == "temperature-rules-advanced" {
             return 660
         }
-        return 620
+        return 660
     }
 
     private static var usesTemperatureRules: Bool {

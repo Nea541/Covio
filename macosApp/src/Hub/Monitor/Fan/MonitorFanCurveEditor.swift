@@ -250,7 +250,7 @@ struct MonitorFanCurveEditor: View {
                 .background(MacTheme.textSecondary.opacity(0.04))
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .frame(height: 190)
+        .frame(height: 170)
         .animation(nil, value: draftPoints)
     }
 
