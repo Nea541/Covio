@@ -1,8 +1,8 @@
 # Covio 0.7.0-internal.40
 
 Covio 0.7.0-internal.40 是内测版。
-本版将 Monitor 下 Power、Screen 与 Fan 的 popover 统一为紧凑 grouped form。
-本版补回充电上限设置入口，可直接设置 45% 等 5% 步进目标并查看恢复阈值。
+本版修复“高于上限时主动放电”在 macOS 校准期间无法工作，以及 Workbench 内部点击误触发收起的问题。
+本版复用稳定的发布构建工作树与缓存，减少后续内测发布的重复构建耗时。
 本版仅交付 macOS App，使用 SwiftUI 与 AppKit。
 本版不用于公开分发。
 
@@ -27,15 +27,16 @@ Covio 0.7.0-internal.40 是内测版。
 
 ## 从 0.7.0-internal.39 到 0.7.0-internal.40 的变化
 
-<!-- TODO(release): 按用户可见的变化重写本节，然后删除本注释。 -->
-
-- Fix active discharge during calibration（#822）
-- Keep Workbench open for internal UI clicks（#824）
-- Reuse a stable macOS release build worktree（#820）
+- 修复 macOS 校准接管时“高于上限时主动放电”被误判为 `calibration` 而无法放电的问题：接通适配器且电量高于上限时继续放电并纠偏用户上限，未接通适配器优先返回 `unplugged`，系统保护仍优先并释放 `SMC CHIE`。
+- 修复点击 Workbench 内部界面、Popover 或附属窗口时错误收起面板的问题：只有点击 Workbench 窗口树之外或走主动收起逻辑（Escape、快捷键、再次手势、菜单栏入口）才会收起。
+- 发布构建复用稳定的发布工作树与 Xcode / Swift Package 缓存，减少后续内测构建的重复编译耗时。
 
 ## 验证
 
-<!-- TODO(release): 填写本版的测试结果与真机验收，然后删除本注释。 -->
+- `PATH="/opt/homebrew/bin:$PATH" COVIO_SIGN_IDENTITY=none bash scripts/test-all.sh` 在发布候选上通过：Rust、Windows、Compose、macOS、iOS、安装事务与 helper 全部通过。
+- macOS SwiftUI XCTest：1155 个通过，3 个跳过，0 失败（macOS 27.0.1 build 26A434，Apple Silicon arm64）。
+- iOS Simulator XCTest：4 个通过，0 失败。
+- 本版继续使用 `0.7.0` 产品版本和 `40` 构建号，发布制品由 `scripts/covio release draft` 从主分支合并提交构建并校验。
 
 ## 安装
 
