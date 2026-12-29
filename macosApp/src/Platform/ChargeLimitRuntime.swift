@@ -294,7 +294,6 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
         recoveringFromStartup: Bool = false,
         explicitUserRequest: Bool = false
     ) -> Result<Void, ChargeLimitMCLFailure> {
-        guard !activeDischargeNudgePending else { return .success(()) }
         let state: ChargeLimitRuntimeState
         do {
             guard let loaded = try stateStore.load() else { return .success(()) }
@@ -326,13 +325,6 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
         let targetIsStale = observedTarget.map { $0 != state.userLimitPercent } ?? false
         let targetIsUnconfirmed = targetIsStale ||
             (observedTarget == nil && backendState != nil && !alreadyEngaged)
-        let targetNeedsRepair = state.activeDischargeEnabled == true && targetIsStale
-        // 只有已经开始的放电周期才在到达上限时用 CHIE 等待目标修复。
-        // 目标尚未收敛时不能启动新的 CHIE，否则 powerd 没有充电步进来确认低档位目标。
-        let keepChieWhileChargingAtLimit = alreadyEngaged &&
-            targetNeedsRepair &&
-            currentPercent == state.userLimitPercent &&
-            reading.isCharging
         let activeDischargeRestartThreshold = Int(
             ChargeLimitPolicy.shared.activeDischargeRestartThreshold(
                 upperLimitPercent: Int32(state.userLimitPercent)
@@ -344,22 +336,19 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             !targetIsUnconfirmed &&
                 (explicitStartPending || currentPercent >= activeDischargeRestartThreshold)
         )
+        // 到达上限就释放 CHIE。即使 powerd 仍报告旧目标，也只纠偏目标。
         let wantsActiveDischarge = !reading.systemProtectionActive &&
-            state.activeDischargeEnabled == true && (
-                (currentPercent > state.userLimitPercent &&
-                    mayStartActiveDischarge &&
-                    (reading.adapterConnected || alreadyEngaged)) ||
-                    keepChieWhileChargingAtLimit
-            )
-        let releasedActiveDischarge = state.activeDischargeEnabled == true &&
-            alreadyEngaged &&
-            !wantsActiveDischarge
-        if wantsActiveDischarge {
-            if !alreadyEngaged, !activeDischargePort.engage() {
-                return .failure(.readbackFailed("CHIE active discharge"))
-            }
-        } else if alreadyEngaged, !activeDischargePort.release() {
+            state.activeDischargeEnabled == true &&
+            currentPercent > state.userLimitPercent &&
+            mayStartActiveDischarge &&
+            (reading.adapterConnected || alreadyEngaged)
+        // 纠偏期间暂停新写入，但仍须按本次电量和热状态停止放电。
+        if alreadyEngaged, !wantsActiveDischarge, !activeDischargePort.release() {
             return .failure(.readbackFailed("CHIE release"))
+        }
+        guard !activeDischargeNudgePending else { return .success(()) }
+        if wantsActiveDischarge, !alreadyEngaged, !activeDischargePort.engage() {
+            return .failure(.readbackFailed("CHIE active discharge"))
         }
         let effectiveAdapterConnected = reading.adapterConnected || wantsActiveDischarge
         let expectedTarget = effectiveTarget(backendState?.targetPercent)
@@ -374,16 +363,6 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             returningFromCalibration ||
             explicitUserRequest
         let targetMayBeReplaced = targetWriteMayBeReplaced || hasPendingTarget
-        let resumeThreshold = Int(
-            ChargeLimitPolicy.shared.resumeThreshold(
-                upperLimitPercent: Int32(state.userLimitPercent)
-            )
-        )
-        let shouldMaintainActiveDischargeTarget =
-            currentPercent == state.userLimitPercent ||
-            currentPercent > state.userLimitPercent ||
-            (currentPercent < state.userLimitPercent &&
-                (state.chargingLatch || currentPercent <= resumeThreshold))
         let activeDischargeAboveLimit = state.activeDischargeEnabled == true &&
             currentPercent > state.userLimitPercent
         let calibrationBlocksTargetMismatch = reading.calibrationActive &&
@@ -394,7 +373,8 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             $0 != state.userLimitPercent
         } ?? (!alreadyEngaged && backendState != nil)
         let targetMismatch = state.activeDischargeEnabled == true &&
-            shouldMaintainActiveDischargeTarget &&
+            state.userLimitPercent < 100 &&
+            reading.currentPercent != nil &&
             reading.batteryPresent &&
             !calibrationBlocksTargetMismatch &&
             !reading.systemProtectionActive &&
@@ -448,7 +428,7 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
         let decision = ChargeLimitPolicy.shared.evaluate(
             observation: observation,
             previous: ChargeLimitPolicyState(
-                chargingLatch: state.chargingLatch || releasedActiveDischarge
+                chargingLatch: state.chargingLatch
             )
         )
         bypassEngaged = decision.bypassEngaged

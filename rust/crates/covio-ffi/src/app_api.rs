@@ -686,7 +686,11 @@ impl AppCore {
                     .get("upperLimitPercent")
                     .and_then(Value::as_i64)
                     .ok_or_else(|| "upperLimitPercent must be an integer".to_owned())?;
-                Ok(json!({"percent": resume_threshold(percent as i32)}))
+                let active = payload
+                    .get("activeDischargeEnabled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                Ok(json!({"percent": resume_threshold(percent as i32, active)}))
             }
             "chargeLimit.activeDischargeRestartThreshold" => {
                 let percent = payload
