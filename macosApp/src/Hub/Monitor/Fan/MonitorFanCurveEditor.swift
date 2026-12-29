@@ -77,8 +77,8 @@ struct MonitorFanCurveEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             chartWithInteraction
-            nodeToolbar
             legend
+            nodeToolbar
 
             DisclosureGroup(isExpanded: $preciseExpanded) {
                 preciseControls
@@ -229,7 +229,7 @@ struct MonitorFanCurveEditor: View {
                 .background(MacTheme.textSecondary.opacity(0.04))
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .frame(height: 150)
+        .frame(height: 130)
         .animation(nil, value: draftPoints)
     }
 
@@ -409,10 +409,10 @@ struct MonitorFanCurveEditor: View {
     }
 
     private func pointTitle(_ index: Int) -> String {
-        String(
-            format: ContractCopy.copyMonitorFanControlPoint.text(for: language),
-            index + 1
-        )
+        let label = String(format: ContractCopy.copyMonitorFanControlPoint.text(for: language), index + 1)
+        guard draftPoints.indices.contains(index) else { return label }
+        let point = draftPoints[index]
+        return "\(label)  ·  \(Int(point.temperature.rounded())) °C  →  \(Int(point.percent.rounded()))%"
     }
 
     private var currentFlowText: String {

@@ -118,7 +118,10 @@ final class SettingsCatalogTests: XCTestCase {
             return target
         }
 
-        XCTAssertEqual(try target("screen"), .currentState)
+        XCTAssertEqual(try target("screen"), .lidOpen)
+        XCTAssertEqual(try target("open lid"), .lidOpen)
+        XCTAssertEqual(try target("充电上限"), .currentState)
+        XCTAssertEqual(try target("recent activity"), .activity)
         XCTAssertEqual(try target("power"), .currentState)
         XCTAssertEqual(try target("sleep"), .lidOpen)
         XCTAssertEqual(try target("closed lid"), .lidClosed)

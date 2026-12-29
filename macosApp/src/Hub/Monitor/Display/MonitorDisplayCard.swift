@@ -148,7 +148,8 @@ struct MonitorDisplayCard: View {
                 if let powerModel {
                     ScreenPowerControlPanel(
                         model: powerModel,
-                        onClose: { setDetailsPresented(false) }
+                        onClose: { setDetailsPresented(false) },
+                        initialTarget: powerModel.observation.lidState == .closed ? .lidClosed : .lidOpen
                     )
                 } else {
                     MonitorDisplayDetailPanel(

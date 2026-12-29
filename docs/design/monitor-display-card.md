@@ -52,9 +52,9 @@ Power card 继续管理电池、适配器、热状态、低电量模式、安全
 
 ## Popover
 
-存在运行时模型时，Screen 卡与 Power 卡打开同一个 `ScreenPowerControlPanel` 紧凑表单。
+存在运行时模型时，Screen 卡与 Power 卡打开同一个 `ScreenPowerControlPanel`。点击 Screen 卡时按当前开合盖状态直接显示对应规则。
 表单宽度固定为 `460` 点，高度限制在 `420` 到 `660` 点之间并随内容滚动。
-屏幕动作和合盖规则与电源状态、充电上限、开盖规则、最近活动同处一个 grouped `Form`。
+电池、开盖、合盖与最近活动共用顶部导航。睡眠保护、立即关闭显示器和显示器设置固定在底部。
 popover 使用固定头部，标题和关闭按钮保持单行；关闭按钮为 `28 × 28` 点。
 内容不嵌套额外卡片，也不在内容层重复应用 Liquid Glass。
 
@@ -91,7 +91,7 @@ popover 使用固定头部，标题和关闭按钮保持单行；关闭按钮为
 - 屏幕操作使用原生 bordered 按钮。
 - 长说明放在 Section footer 或 `.help` 中。
 - 警告和错误使用图标加文字，不只依赖颜色。
-- 高级规则和最近活动默认收起。
+- 高级规则默认收起。点击最近活动直接查看时间线。
 
 | 模式 | 行为 |
 | --- | --- |
@@ -152,7 +152,7 @@ Covio 不依赖 `caffeinate`、Sunshine 或其它外部工具保持显示器唤�
 
 ### #816 当前视觉
 
-Screen 卡与 Power 卡共用同一套紧凑表单，截图见 [Monitor 电源卡片](monitor-power-card.md) 的 #816 当前视觉。
+Screen 卡与 Power 卡共用同一控制面，详见 [Monitor 电源卡片](monitor-power-card.md)。
 
 无运行时模型时的只读 Screen 回退表单不再嵌套内容卡，使用与主表单一致的 grouped Form 和固定头部。
 

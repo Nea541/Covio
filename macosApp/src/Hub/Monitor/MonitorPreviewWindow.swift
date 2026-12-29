@@ -166,8 +166,9 @@ final class PowerPreviewModel: PowerManagementModel, ChargeLimitControlModel {
                 detail: "UserActivity"
             ),
         ]
-        if ProcessInfo.processInfo.environment["COVIO_POWER_PREVIEW_SESSION"] == "active" {
-            _ = startSession(mode: .lid, duration: .oneHour)
+        let session = ProcessInfo.processInfo.environment["COVIO_POWER_PREVIEW_SESSION"]
+        if session == "active" || session == "system" {
+            _ = startSession(mode: session == "system" ? .system : .lid, duration: .oneHour)
             remainingSeconds = 2_700
         }
     }
@@ -553,7 +554,7 @@ enum ScreenPowerPreviewRenderer {
         ) ?? 512
         let height = Double(
             ProcessInfo.processInfo.environment["COVIO_SCREEN_POWER_RENDER_HEIGHT"] ?? ""
-        ) ?? 700
+        ) ?? 552
         let model = PowerPreviewModel()
         let environment = ProcessInfo.processInfo.environment
         let target = ScreenPowerControlTarget(rawValue: environment["COVIO_SCREEN_POWER_TARGET"] ?? "")
@@ -659,15 +660,12 @@ struct MonitorFanPreviewRoot: View {
 
     static var renderHeight: CGFloat {
         if scenario == "system-control" {
-            return 440
+            return 420
         }
         if scenario == "manual-sync" {
             return 660
         }
-        if scenario == "sensors" || scenario == "temperature-rules-advanced" {
-            return 660
-        }
-        return 660
+        return 636
     }
 
     private static var usesTemperatureRules: Bool {

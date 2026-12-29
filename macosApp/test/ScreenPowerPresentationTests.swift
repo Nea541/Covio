@@ -155,7 +155,16 @@ import SwiftUI
 
 @MainActor
 final class MonitorPopoverLayoutTests: XCTestCase {
-    func testScreenPowerStartsAtTopAndFindsBothRuleGroups() throws {
+    func testScreenPowerEntryOpensTheRelevantTask() {
+        XCTAssertEqual(MonitorPowerPage.entry(.currentState, batteryAvailable: true), .battery)
+        XCTAssertEqual(MonitorPowerPage.entry(.currentState, batteryAvailable: false), .lidOpen)
+        for battery in [true, false] {
+            XCTAssertEqual(MonitorPowerPage.entry(.lidOpen, batteryAvailable: battery), .lidOpen)
+            XCTAssertEqual(MonitorPowerPage.entry(.lidClosed, batteryAvailable: battery), .lidClosed)
+        }
+    }
+
+    func testScreenPowerTasksFitTheNarrowestSupportedPanel() throws {
         let model = PowerPreviewModel()
         let size = CGSize(width: MonitorPopoverMetrics.width, height: MonitorPopoverMetrics.minimumHeight)
         let window = NSWindow(
@@ -179,12 +188,9 @@ final class MonitorPopoverLayoutTests: XCTestCase {
             return scroll.documentVisibleRect.minY
         }
 
-        let top = try offset(for: .currentState)
-        let open = try offset(for: .lidOpen)
-        let closed = try offset(for: .lidClosed)
-        XCTAssertEqual(top, 0, accuracy: 1)
-        XCTAssertGreaterThan(open, top)
-        XCTAssertGreaterThan(closed, open)
+        for target in ScreenPowerControlTarget.allCases {
+            XCTAssertEqual(try offset(for: target), 0, accuracy: 1)
+        }
     }
 
     private func firstScrollView(in view: NSView) -> NSScrollView? {

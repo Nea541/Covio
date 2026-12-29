@@ -90,7 +90,7 @@ enum SettingsSearchIndex {
         haystack.lowercased().contains(needle)
     }
 
-    /// Monitor 的「屏幕与电源」只有一条结果；查询词决定控制面滚到哪一组规则。
+    /// Monitor 的「屏幕与电源」只有一条结果；查询词决定打开哪一页。
     private static func screenPowerHit(
         needle: String,
         language: AppLanguage
@@ -99,6 +99,8 @@ enum SettingsSearchIndex {
         let summary = ContractCopy.copyScreenPowerSummary
         let keywords = [
             "screen", "display", "power", "sleep", "sleeping", "idle", "hibernate",
+            "battery", "charge limit", "charging", "open lid", "lid open", "recent activity",
+            "电池", "电量", "充电上限", "开盖", "最近活动",
             "closed lid", "closed-lid", "lid closed", "clamshell", "lid",
             "monitor", "监控", "显示器", "屏幕", "显示", "电源", "睡眠", "休眠",
             "闲置", "合盖", "闭盖", "盖子",
@@ -122,6 +124,10 @@ enum SettingsSearchIndex {
     }
 
     private static func screenPowerTarget(for needle: String) -> ScreenPowerControlTarget {
+        if ["recent activity", "activity", "最近活动", "活动"].contains(needle) { return .activity }
+        if ["open lid", "lid open", "开盖", "开盖时", "screen", "display", "显示器", "屏幕", "显示"].contains(needle) {
+            return .lidOpen
+        }
         if matchesAny(needle, in: [
             "closed lid", "closed-lid", "lid closed", "close lid", "clamshell", "lid",
             "合盖", "闭盖", "盖子", "盖上",

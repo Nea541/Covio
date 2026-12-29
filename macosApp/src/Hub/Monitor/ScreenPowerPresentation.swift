@@ -5,6 +5,7 @@ enum ScreenPowerControlTarget: String, CaseIterable, Sendable {
     case currentState = "screen-power.current-state"
     case lidOpen = "screen-power.lid-open"
     case lidClosed = "screen-power.lid-closed"
+    case activity = "screen-power.activity"
 }
 
 /// The effective result shown at the top of the shared Screen & Power surface.

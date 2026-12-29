@@ -151,7 +151,7 @@ CPU、GPU、内存、磁盘和网络使用 `MonitorGaugeCard` 或 `MonitorNetwor
 摘要显示外接屏数量、分辨率和刷新率。
 卡片复用 `MonitorRing` 与 `MonitorDetailRows`。
 卡片内部不使用大块预览或胶囊指标块。
-详情入口打开统一的 Screen & Power 紧凑表单。
+详情入口打开统一的 Screen & Power 控制面。
 
 完整规则见 [Monitor 屏幕卡片](monitor-display-card.md)。
 
@@ -160,7 +160,7 @@ CPU、GPU、内存、磁盘和网络使用 `MonitorGaugeCard` 或 `MonitorNetwor
 电源卡使用独立的三段式结构。
 主数值是电池电量。
 趋势同时显示功耗和温度。
-详情浮层使用统一的 Screen & Power 紧凑表单，包含当前状态、充电上限、开盖与合盖规则和最近活动。
+详情浮层使用统一的 Screen & Power 控制面，包含当前状态、充电上限、开盖与合盖规则和最近活动。
 没有运行时模型时，回退为只读功耗详情表单。
 台式机没有电池时，电源卡仍显示供电与功耗信息。
 电池专属成员显示 `—` 或隐藏。
@@ -172,7 +172,7 @@ CPU、GPU、内存、磁盘和网络使用 `MonitorGaugeCard` 或 `MonitorNetwor
 风扇卡显示风扇使用率和控制目标温度。
 每台风扇显示自身使用率、当前转速和目标转速。
 标题区的状态灯显示 Covio 接管状态。
-详情入口打开紧凑 grouped form。
+详情入口打开风扇控制面。
 浮层承载读数、系统自动、共享曲线、手动转速、传感器选择和恢复系统控制。
 风扇写入走现有 root helper。
 
@@ -193,11 +193,11 @@ CPU、GPU、内存、磁盘和网络使用 `MonitorGaugeCard` 或 `MonitorNetwor
 最后一个浮层关闭后，工作台恢复普通收起规则。
 所有可点击控件命中区不小于 20 点；popover 关闭按钮为 `28 × 28` 点。
 
-### 浮层表单
+### 浮层操作
 
-屏幕、电源和风扇的编辑与只读详情共用 `MonitorPopoverHeader` 和 `MonitorPopoverForm`。固定标题与可滚动的系统分组表单之间使用一条分隔线。标题仅在有传感器摘要、供电来源或显示器状态等上下文时提供副标题。关闭按钮提供帮助提示和辅助功能标签，支持 `Esc`。关闭操作不会提交尚未应用的充电上限。
+屏幕、电源和风扇共用固定标题 `MonitorPopoverHeader`。电源与屏幕按任务切换，风扇按策略切换，二者均使用 `MonitorChoices`。底部操作固定，内容溢出时仅滚动中间区域。标题仅在有传感器摘要、供电来源或显示器状态等上下文时提供副标题。关闭按钮提供帮助提示和辅助功能标签，支持 `Esc`。关闭操作不会提交尚未应用的充电上限。
 
-遵循 [Apple HIG 的 Popovers 指南](https://developer.apple.com/design/human-interface-guidelines/popovers)，保持任务集中，沿用系统浮层与已有关闭路径。表单使用 [SwiftUI Form](https://developer.apple.com/documentation/swiftui/form) 提供的原生行和分组，不再额外绘制内容卡片。
+遵循 [Apple HIG 的 Popovers 指南](https://developer.apple.com/design/human-interface-guidelines/popovers)，保持任务集中，沿用系统浮层与已有关闭路径。开合盖规则、最近活动和只读详情使用 [SwiftUI Form](https://developer.apple.com/documentation/swiftui/form) 提供的原生行和分组，不再额外绘制内容卡片。
 
 ## 8. 不可用状态
 
