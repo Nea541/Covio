@@ -90,6 +90,111 @@ final class ChargeLimitRuntimeTests: XCTestCase {
         XCTAssertEqual(backend.appliedTargets, [75])
     }
 
+    /// 把低档位目标写到 powerd 尚未收敛的旧目标时，先等待目标收敛，再启动 CHIE。
+    /// 否则 CHIE 会遮住 pmset 目标并阻止下一次充电步进，目标一直无法登记，形成 45↔47 循环。
+    func testStaleLowTargetConvergesBeforeStartingActiveDischarge() throws {
+        let backend = FakeChargeLimitBackend()
+        backend.observedTargetOverride = 50
+        let reader = FakeChargeLimitPowerReader(
+            reading: reading(current: 46, isCharging: true)
+        )
+        let runtime = makeRuntime(
+            backend: backend,
+            reader: reader,
+            activeDischargeNudgeDelaySeconds: 10,
+            activeDischargeNudgeCooldownSeconds: 0
+        )
+        defer { _ = runtime.restore() }
+
+        let configured = try runtime.configure(
+            userLimitPercent: 45,
+            activeDischargeEnabled: true
+        ).get()
+
+        XCTAssertEqual(configured.phase, "applying")
+        XCTAssertEqual(configured.effectiveTargetPercent, 50)
+        XCTAssertFalse(activeDischargePort.engaged)
+        XCTAssertEqual(backend.appliedTargets, [45])
+
+        backend.observedTargetOverride = 45
+        reader.reading = reading(current: 46, isCharging: true)
+        let discharging = try runtime.evaluateNow().get()
+
+        XCTAssertEqual(discharging.phase, "discharging")
+        XCTAssertEqual(discharging.effectiveTargetPercent, 45)
+        XCTAssertTrue(activeDischargePort.engaged)
+        XCTAssertEqual(backend.appliedTargets, [45])
+
+        reader.reading = reading(current: 45)
+        let holding = try runtime.evaluateNow().get()
+        XCTAssertEqual(holding.phase, "holding")
+        XCTAssertFalse(activeDischargePort.engaged)
+    }
+
+    /// 已有目标但 pmset 暂时不返回时，也要先确认新目标，不能直接启动 CHIE。
+    func testActiveDischargeWaitsWhenExistingTargetIsHidden() throws {
+        let backend = FakeChargeLimitBackend()
+        backend.state = ChargeLimitPersistentState(
+            targetPercent: 50,
+            original: ChargeLimitOriginals(
+                optimizedChargingEnabled: true,
+                featureState: 0,
+                limitPercent: 80
+            )
+        )
+        backend.hideObservedTarget = true
+        let reader = FakeChargeLimitPowerReader(
+            reading: reading(current: 46, isCharging: true)
+        )
+        let runtime = makeRuntime(
+            backend: backend,
+            reader: reader,
+            activeDischargeNudgeDelaySeconds: 10,
+            activeDischargeNudgeCooldownSeconds: 0
+        )
+        defer { _ = runtime.restore() }
+
+        let configured = try runtime.configure(
+            userLimitPercent: 45,
+            activeDischargeEnabled: true
+        ).get()
+        XCTAssertEqual(configured.phase, "applying")
+        XCTAssertFalse(activeDischargePort.engaged)
+
+        backend.hideObservedTarget = false
+        backend.observedTargetOverride = 45
+        let discharging = try runtime.evaluateNow().get()
+        XCTAssertEqual(discharging.phase, "discharging")
+        XCTAssertTrue(activeDischargePort.engaged)
+    }
+
+    /// CHIE 开启时 pmset 可能隐藏目标；隐藏本身不是目标回退，不应触发中间目标写入。
+    func testActiveDischargeDoesNotRepairWhileChieHidesTarget() throws {
+        let backend = FakeChargeLimitBackend()
+        let reader = FakeChargeLimitPowerReader(reading: reading(current: 47))
+        let runtime = makeRuntime(
+            backend: backend,
+            reader: reader,
+            activeDischargeNudgeDelaySeconds: 0.05,
+            activeDischargeNudgeCooldownSeconds: 0
+        )
+        defer { _ = runtime.restore() }
+
+        _ = try runtime.configure(
+            userLimitPercent: 45,
+            activeDischargeEnabled: true
+        ).get()
+        XCTAssertTrue(activeDischargePort.engaged)
+
+        backend.hideObservedTarget = true
+        reader.reading = reading(current: 46, activelyDischarging: true)
+        let status = try runtime.evaluateNow().get()
+
+        XCTAssertEqual(status.phase, "discharging")
+        XCTAssertTrue(activeDischargePort.engaged)
+        XCTAssertEqual(backend.appliedTargets, [45])
+    }
+
     func testActiveDischargeTargetsTheUpperLimit() throws {
         let backend = FakeChargeLimitBackend()
         let reader = FakeChargeLimitPowerReader(reading: reading(current: 75))
@@ -313,7 +418,7 @@ final class ChargeLimitRuntimeTests: XCTestCase {
         XCTAssertEqual(status.effectiveTargetPercent, 80)
     }
 
-    func testAtLimitReengagesChieWhenChargingStartsBeforeRepair() throws {
+    func testAtLimitDoesNotReengageChieWhileTargetRemainsStale() throws {
         let backend = FakeChargeLimitBackend()
         backend.observedTargetOverride = 70
         let reader = FakeChargeLimitPowerReader(reading: reading(current: 80))
@@ -334,7 +439,12 @@ final class ChargeLimitRuntimeTests: XCTestCase {
         reader.reading = reading(current: 70, isCharging: true)
 
         XCTAssertEqual(try runtime.evaluateNow().get().phase, "applying")
-        XCTAssertTrue(activeDischargePort.engaged)
+        XCTAssertFalse(activeDischargePort.engaged)
+
+        backend.observedTargetOverride = 70
+        reader.reading = reading(current: 70)
+        XCTAssertEqual(try runtime.evaluateNow().get().phase, "holding")
+        XCTAssertFalse(activeDischargePort.engaged)
     }
 
     func testActiveDischargeRequiresChieSupport() {
