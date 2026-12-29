@@ -197,14 +197,14 @@ Covio 不修改系统截图设置。
 | 锚点 | 指针所在屏幕的顶部中央 |
 | 宽度 | 最小 720 点，最大为屏幕宽度减 80 点。板宽 960 点。 |
 | 高度 | 外壳内容高度固定，首选 880 点。窗口最大为屏幕高度减 120 点。页签和编辑模式不改变外壳高度。 |
-| 背景 | 内容层铺满面板。顶栏不绘制独立底材，导航控件直接叠在同一个内容层上。视觉关系参考 macOS 26 Tahoe 的 Apple Maps。 |
+| 背景 | 内容层铺满面板。顶栏通过 `safeAreaBar` 占据顶部安全区，不绘制常驻独立底材，导航控件与内容共享同一 Liquid Glass surface。滚动内容进入顶栏区域时启用系统 `.soft` scroll edge effect 与自适应材质渐变遮罩；遮罩随重叠距离渐显，并尊重“降低透明度”。视觉关系参考 macOS 26 Tahoe 的系统浮动导航栏。 |
 | 首屏内容留白 | 11 点。留白位于导航层底部与首屏内容之间，不是可见板间距。 |
 | 顶栏与菜单栏之间的缝 | 11 点。 |
-| 顶栏 | 高 46 点，宽 960 点。顶栏不绘制自身底材，也没有独立圆角、边框或投影。 |
+| 顶栏 | 高 46 点，宽 960 点。顶栏作为 `safeAreaBar` 为内容保留顶部安全区并启用 soft scroll edge effect，不绘制额外的常驻底材、圆角、边框或投影。 |
 | 内容区 | 宽 960 点，高度覆盖整个面板。内容延伸到顶栏背后，底板圆角 23 点。 |
 | 底板材质 | Liquid Glass 的 `.regular` 变体，不加着色。`GlassSurfaceMode.plateMode = .glass`，`plateTintOpacity = 0`。`.system` 与 `.hudWindow` 保留为调试对照。 |
 | 卡片材质 | 叠在底板上，底材 `Glass.clear`。填充取色值乘 `MacTheme.tintedCardOpacity`，当前取 `0.1`。 |
-| 顶栏材质 | 无独立材质。搜索框、悬停态和聚焦态控件保留自己的局部玻璃或填充。 |
+| 顶栏材质 | 无常驻独立材质；滚动穿过时使用系统 soft scroll edge effect 与自适应材质渐变。遮罩在完全重叠前渐显，尊重“降低透明度”。搜索框、悬停态和聚焦态控件保留自己的局部玻璃或填充。 |
 | 顶栏按钮 | 首页和页签只显示文字。页签固定 72 × 30，文字超长时截断，字重固定。未选中时透明。选中、悬停或键盘聚焦时只使用原生 Liquid Glass，不叠加自定义底色、描边或阴影。选中态使用 `regular.tint(accent)`，悬停和焦点态使用较弱 tint。玻璃通过 `glassEffectID` 与 matchedGeometry transition 在按钮间形变。默认六项直接显示，超过可用宽度时横向滚动。键盘焦点叠加高对比焦点环。|
 | 顶栏搜索 | 单层原生 regular Liquid Glass 胶囊。包含搜索图标、输入框和系统清空动作。搜索框宽度固定，获得键盘焦点时显示高对比焦点环。|
 | 顶栏动作位 | 宽度固定。首页显示“编辑”或“完成”。其他工作区留空，不重复显示“设置”。|
@@ -216,6 +216,15 @@ Covio 不修改系统截图设置。
 页签切换和编辑模式切换不改变窗口矩形。
 页面内容超过固定视口时，在视口内部滚动。
 决策依据见 [ADR-0029](../adr/adr-0029-fixed-workbench-shell-height.md)。
+
+### 顶部滚动遮罩预览
+
+| 外观 | Before | After |
+| --- | --- | --- |
+| 浅色 | ![浅色 Before](previews/826-workbench-scroll-mask-light-before.png) | ![浅色 After](previews/826-workbench-scroll-mask-light-after.png) |
+| 深色 | ![深色 Before](previews/826-workbench-scroll-mask-dark-before.png) | ![深色 After](previews/826-workbench-scroll-mask-dark-after.png) |
+
+预览由 Debug 渲染器生成；离屏渲染时局部 Liquid Glass 使用 regular material fallback，生产运行时仍使用原生 Liquid Glass。
 
 ### 底板升级预览
 
@@ -245,7 +254,7 @@ Covio 不修改系统截图设置。
 
 2026-10-17 的版本曾改用系统语义材质 `.hudWindow`。该材质仍是调试对照，原因是 AppKit 将具体外观材质标为废弃，并按界面元素提供语义材质。2026-10-23 起，按产品要求把默认底板升级为 Liquid Glass。新的默认值使用 `.glass`，不添加着色。历史测量保留，用于解释视觉差异和后续回归。
 
-Liquid Glass 会带回镜面亮边。当前版本接受这条亮边，并把它作为底板材质的一部分。底板独立成背景层，内容与导航控件放在 `GlassEffectContainer` 内叠在上面。大底板不会与局部玻璃控件合并，也不会干扰导航文字。顶栏不再绘制第二层底材，导航控件直接共享内容层的同一 surface。
+Liquid Glass 会带回镜面亮边。当前版本接受这条亮边，并把它作为底板材质的一部分。底板独立成背景层，内容与导航控件放在 `GlassEffectContainer` 内。大底板不会与局部玻璃控件合并，也不会干扰导航文字。顶栏作为 `safeAreaBar` 不绘制第二层常驻底材；滚动内容穿过时由系统 soft scroll edge effect 与自适应材质渐变提供顶部遮罩，导航控件共享内容层的同一 surface。
 
 **底板的填充取不到控制中心的水平。** 底材的输出是 `α·模糊(桌面) + (1−α)·F`。`α` 是透光比例，`F` 是填充色。把上表换成这两个量：
 

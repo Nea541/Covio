@@ -102,6 +102,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MacTheme.applyEnvironmentOverride()
 
         #if DEBUG
+        if let path = ProcessInfo.processInfo.environment["COVIO_WORKBENCH_NAV_RENDER"],
+           !path.isEmpty
+        {
+            Task { @MainActor in
+                exit(await HubNavigationPreviewRenderer.render(to: path) ? 0 : 1)
+            }
+            return
+        }
         if let path = ProcessInfo.processInfo.environment["COVIO_MONITOR_HISTORY_SOAK_PATH"],
            !path.isEmpty {
             let seconds = Double(
