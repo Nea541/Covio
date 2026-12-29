@@ -1,8 +1,8 @@
 # Covio 0.7.0-internal.39
 
 Covio 0.7.0-internal.39 是内测版。
-本版统一 macOS 设置结构，并把屏幕与电源控制收敛到一个入口。
-本版修复充电上限附近的主动放电反复触发。
+本版将 Monitor 下 Power、Screen 与 Fan 的 popover 统一为紧凑 grouped form。
+本版补回充电上限设置入口，可直接设置 45% 等 5% 步进目标并查看恢复阈值。
 本版仅交付 macOS App，使用 SwiftUI 与 AppKit。
 本版不用于公开分发。
 
@@ -27,13 +27,19 @@ Covio 0.7.0-internal.39 是内测版。
 
 ## 从 0.7.0-internal.38 到 0.7.0-internal.39 的变化
 
-<!-- TODO(release): 按用户可见的变化重写本节，然后删除本注释。 -->
-
-- Refactor Monitor popovers into compact forms（#817）
+- Monitor 的 Power、Screen 与 Fan popover 统一为 Apple HIG 风格的紧凑 grouped form，宽度固定为 460 点，高度限制在 420–660 点并支持内部滚动。
+- Power 与 Screen 共用 Screen & Power 表单，补回 40%–100%（步长 5%，包含 45%）充电上限、恢复阈值、主动放电、应用与恢复操作。
+- Fan 表单按 Readings、Strategy、Temperature curve、Advanced settings 与 Manual RPM 分组，使用原生 Picker、Toggle、Slider、Button、TextField 与 DisclosureGroup。
+- 移除 popover 内的嵌套卡片、重复 Liquid Glass 与旧卡片式电源 UI；无运行时模型时也使用只读 grouped form。
+- 修正 UpdaterCoordinatorTests 对产品版本的硬编码，使当前 `0.7.0` 主干的全量 macOS 测试可通过。
 
 ## 验证
 
-<!-- TODO(release): 填写本版的测试结果与真机验收，然后删除本注释。 -->
+- `PATH="/opt/homebrew/bin:$PATH" COVIO_SIGN_IDENTITY=none bash scripts/test-all.sh` 本机通过：Rust、Windows/Compose、macOS XCTest、iOS Simulator、安装事务与 helper 全部通过。
+- macOS SwiftUI XCTest：1151 个通过，3 个跳过，0 失败。
+- iOS Simulator XCTest：4 个通过，0 失败。
+- 真机复核 Monitor 的 Power/Screen/Fan popover，覆盖亮色、深色、英文、系统/手动/传感器风扇模式与只读回退。
+- 本机事务安装与 helper 握手在发布打包阶段复验。
 
 ## 安装
 
