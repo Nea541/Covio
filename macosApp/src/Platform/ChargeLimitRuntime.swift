@@ -326,12 +326,13 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
         )
         let mayStartActiveDischarge = explicitUserRequest || alreadyEngaged ||
             currentPercent >= activeDischargeRestartThreshold
-        let wantsActiveDischarge = state.activeDischargeEnabled == true && (
-            (currentPercent > state.userLimitPercent &&
-                mayStartActiveDischarge &&
-                (reading.adapterConnected || alreadyEngaged)) ||
-                keepChieWhileChargingAtLimit
-        )
+        let wantsActiveDischarge = !reading.systemProtectionActive &&
+            state.activeDischargeEnabled == true && (
+                (currentPercent > state.userLimitPercent &&
+                    mayStartActiveDischarge &&
+                    (reading.adapterConnected || alreadyEngaged)) ||
+                    keepChieWhileChargingAtLimit
+            )
         let releasedActiveDischarge = state.activeDischargeEnabled == true &&
             alreadyEngaged &&
             !wantsActiveDischarge
@@ -365,10 +366,14 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             currentPercent > state.userLimitPercent ||
             (currentPercent < state.userLimitPercent &&
                 (state.chargingLatch || currentPercent <= resumeThreshold))
+        let activeDischargeAboveLimit = state.activeDischargeEnabled == true &&
+            currentPercent > state.userLimitPercent
+        let calibrationBlocksTargetMismatch = reading.calibrationActive &&
+            !activeDischargeAboveLimit
         let targetMismatch = state.activeDischargeEnabled == true &&
             shouldMaintainActiveDischargeTarget &&
             reading.batteryPresent &&
-            !reading.calibrationActive &&
+            !calibrationBlocksTargetMismatch &&
             !reading.systemProtectionActive &&
             effectiveAdapterConnected &&
             observedTarget != state.userLimitPercent &&

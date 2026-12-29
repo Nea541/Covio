@@ -352,6 +352,67 @@ final class ChargeLimitRuntimeTests: XCTestCase {
         XCTAssertTrue(backend.appliedTargets.isEmpty)
     }
 
+    func testActiveDischargeOverridesCalibrationWhenAboveLimit() throws {
+        let backend = FakeChargeLimitBackend()
+        let reader = FakeChargeLimitPowerReader(
+            reading: reading(current: 100, calibrationActive: true)
+        )
+        let runtime = makeRuntime(backend: backend, reader: reader)
+        defer { _ = runtime.restore() }
+
+        _ = try runtime.configure(
+            userLimitPercent: 45,
+            activeDischargeEnabled: true
+        ).get()
+        let status = try runtime.evaluateNow().get()
+
+        XCTAssertEqual(status.phase, "discharging")
+        XCTAssertEqual(status.effectiveTargetPercent, 45)
+        XCTAssertTrue(activeDischargePort.engaged)
+        XCTAssertEqual(backend.appliedTargets, [45])
+    }
+
+    func testUnpluggedTakesPrecedenceOverCalibration() throws {
+        let backend = FakeChargeLimitBackend()
+        let reader = FakeChargeLimitPowerReader(
+            reading: reading(
+                current: 100,
+                adapter: false,
+                calibrationActive: true
+            )
+        )
+        let runtime = makeRuntime(backend: backend, reader: reader)
+        defer { _ = runtime.restore() }
+
+        let status = try runtime.configure(
+            userLimitPercent: 45,
+            activeDischargeEnabled: true
+        ).get()
+
+        XCTAssertEqual(status.phase, "unplugged")
+        XCTAssertFalse(activeDischargePort.engaged)
+        XCTAssertTrue(backend.appliedTargets.isEmpty)
+    }
+
+    func testSystemProtectionReleasesActiveDischarge() throws {
+        let backend = FakeChargeLimitBackend()
+        let reader = FakeChargeLimitPowerReader(reading: reading(current: 100))
+        let runtime = makeRuntime(backend: backend, reader: reader)
+        defer { _ = runtime.restore() }
+
+        _ = try runtime.configure(
+            userLimitPercent: 45,
+            activeDischargeEnabled: true
+        ).get()
+        XCTAssertTrue(activeDischargePort.engaged)
+
+        reader.reading = reading(current: 100, protectionActive: true)
+        let status = try runtime.evaluateNow().get()
+
+        XCTAssertEqual(status.phase, "systemProtection")
+        XCTAssertFalse(activeDischargePort.engaged)
+    }
+
     func testActiveDischargeRefillsWhenStartedBelowTheLimit() throws {
         let backend = FakeChargeLimitBackend()
         let reader = FakeChargeLimitPowerReader(reading: reading(current: 69))
