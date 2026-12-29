@@ -11,7 +11,8 @@ final class UpdaterCoordinatorTests: XCTestCase {
         let paths = UpdaterPaths(root: root)
         let currentReleaseId = "0.6.0-internal.23-g" + String(repeating: "a", count: 40)
         let nextBuild = GeneratedReleaseIdentity.buildNumber + 1
-        let nextClientVersion = "0.6.0-internal.\(nextBuild)"
+        let nextClientVersion =
+            "\(GeneratedReleaseIdentity.productVersion)-\(GeneratedReleaseIdentity.channel).\(nextBuild)"
         let releaseTag = "v\(nextClientVersion)"
         let signingKey = Curve25519.Signing.PrivateKey()
         let manifestURL = try XCTUnwrap(URL(
