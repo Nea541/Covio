@@ -166,6 +166,11 @@ Release 打包使用主 checkout 的缓存。
 缓存路径是 `build/release-xcode-cache`。
 Swift Package 缓存路径是 `build/release-source-packages`。
 打包锁防止并发任务改写同一份 Release 缓存。
+Release 构建复用一个固定的 `_worktrees/<仓库目录名>/build-release` detached
+worktree。版本变化时只切换其中的 commit，不改变工程路径，使 Xcode 的增量构建
+数据库可以继续命中，避免每个版本重新编译 SwiftSyntax 和 MLX。
+`scripts/covio release clean` 不删除这个构建 worktree。需要冷构建或缓存损坏时，
+先确认没有构建进程，再手动移除该 worktree，然后重跑 `scripts/covio release draft`。
 
 查看 Debug 和本机安装缓存：
 
@@ -201,8 +206,9 @@ Debug 缓存总量目标为 8 GiB。
 也可以先确认没有构建进程，再删除 `~/Library/Developer/Xcode/DerivedData/Covio-*`。
 
 `dist/` 保存当前打包和验收需要的版本化产物。已发布且不再使用的 release
-worktree 用 `scripts/covio release clean` 删除。普通开发 worktree 合并后通过
-Git 或 Paseo 的正常生命周期关闭。
+worktree 用 `scripts/covio release clean` 删除。固定的 `build-release`
+构建 worktree 保留用于跨版本复用缓存。普通开发 worktree 合并后通过 Git 或
+Paseo 的正常生命周期关闭。
 
 模型文件由验收命令写入 `build/`。不再需要时运行：
 

@@ -36,6 +36,10 @@ EXPECTED_HELPER_REPO="$(cd "$HELPER_REPO" && pwd -P)"
 assert_equal "$EXPECTED_HELPER_REPO" "$(release_primary_checkout "$HELPER_LINKED")" "linked worktree primary checkout"
 assert_equal "$EXPECTED_HELPER_REPO/build/release-xcode-cache" "$(release_derived_data_path "$HELPER_LINKED")" "DerivedData cache path"
 assert_equal "$EXPECTED_HELPER_REPO/build/release-source-packages" "$(release_source_packages_path "$HELPER_LINKED")" "SwiftPM cache path"
+EXPECTED_BUILD_WORKTREE="$(dirname "$EXPECTED_HELPER_REPO")/_worktrees/$(basename "$EXPECTED_HELPER_REPO")/build-release"
+assert_equal "$EXPECTED_BUILD_WORKTREE" "$(release_build_worktree "$HELPER_LINKED")" "release build worktree path"
+CUSTOM_WORKTREE_ROOT="$TEST_ROOT/custom-worktrees"
+assert_equal "$CUSTOM_WORKTREE_ROOT/build-release" "$(COVIO_WORKTREE_ROOT="$CUSTOM_WORKTREE_ROOT" release_build_worktree "$HELPER_LINKED")" "release build worktree override"
 
 if declare -F release_kmp_cache_path >/dev/null; then
   fail "KMP cache resolver still exists"

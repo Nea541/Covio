@@ -9,6 +9,13 @@ release_primary_checkout() {
   dirname "$common_dir"
 }
 
+release_build_worktree() {
+  local root="$1" primary worktree_root
+  primary="$(release_primary_checkout "$root")"
+  worktree_root="${COVIO_WORKTREE_ROOT:-$(dirname "$primary")/_worktrees/$(basename "$primary")}"
+  printf '%s/build-release\n' "$worktree_root"
+}
+
 release_path_from_root() {
   local root="$1" value="$2"
   if [[ "$value" == /* ]]; then

@@ -224,7 +224,7 @@ COVIO_NOTARY_PROFILE
 release status    只读：origin/main 的身份、tag、CI 与 Release 状态
 release prepare   新 worktree → bump → 说明草稿 → draft PR
    ↓ 维护者重写说明，合并 PR
-release draft     origin/main 的 detached worktree → create-release.sh
+release draft     origin/main 的持久 detached build worktree → create-release.sh
    ↓ 维护者安装 Draft 中的 PKG 并验收
 release publish   确认 → publish-release.sh
 release clean     删除已发布 tag 的 release worktree
@@ -239,6 +239,7 @@ release clean     删除已发布 tag 的 release worktree
 | `release draft` | tag 已有 Release |
 | `release draft` | `RELEASE_NOTES.md` 标题不是本 build，或仍有 `TODO(release)` |
 | `release draft` | origin/main 的 CI 未全部通过（`--skip-ci-check` 跳过） |
+| `release draft` | 构建 worktree 有本地改动或不是独立 Git worktree |
 | `release publish` | tag 不是 Draft，或维护者未输入 `y`（`--yes` 跳过） |
 | `release clean` | worktree 有未提交改动、提交不在 main 上，或 Release 未发布 |
 
@@ -249,6 +250,10 @@ release clean     删除已发布 tag 的 release worktree
 
 `release draft` 只从 origin/main 构建。
 因此 Release 的 commit 就是 bump PR 合并后的 main，不是本地分支。
+`release draft` 在 `_worktrees/<仓库目录名>/build-release` 这一个固定 detached worktree 中构建。
+该 worktree 在版本间保持不变，使 Xcode 仍能复用同一路径下的增量构建数据库。
+命令每次将其干净切到目标 `origin/main` commit；发现有本地改动时拒绝执行。
+`release clean` 不删除这个构建 worktree；需要冷构建时可手动移除它。
 `release draft` 和直接 Release 打包复用主 checkout 的持久缓存。
 缓存只减少重复编译。缓存不改变 release identity、签名或资产验证。
 打包任务锁定 macOS 构建缓存。缓存路径如下：
