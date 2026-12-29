@@ -154,7 +154,6 @@ struct MonitorDisplayCard: View {
                     MonitorDisplayDetailPanel(
                         display: display,
                         language: language,
-                        powerModel: nil,
                         onClose: { setDetailsPresented(false) }
                     )
                 }
@@ -308,289 +307,115 @@ struct MonitorDisplayCard: View {
     }
 }
 
-/// 第三段 popover 只显示卡片摘要之外的动作和设置。
+/// 读屏和动态预览在没有 Power 模型时使用的只读详情表单。
 private struct MonitorDisplayDetailPanel: View {
     let display: MonitorSnapshot.Display
     let language: AppLanguage
-    let powerModel: (any PowerManagementModel)?
     let onClose: () -> Void
 
-    private var panelHeight: CGFloat {
-        let available = NSScreen.main?.visibleFrame.height ?? 800
-        return min(548, max(420, available - 140))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: MacTheme.space3) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: MacTheme.space3) {
-                    if let powerModel {
-                        quickActions(model: powerModel)
-                        closedLidCard(model: powerModel)
-                        Text(ContractCopy.copyMonitorDisplaySafetyNote.text(for: language))
-                            .font(.caption)
-                            .foregroundStyle(MacTheme.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .padding(.bottom, MacTheme.space4)
-            }
-            .scrollIndicators(.automatic)
-        }
-        .padding(MacTheme.space4)
-        .frame(width: 520, height: panelHeight)
-    }
-
-    private var header: some View {
-        HStack(spacing: MacTheme.space2) {
-            Image(systemName: displaySymbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(display.state == .asleep ? MacTheme.textSecondary : MacTheme.brand)
-            Text(ContractCopy.copyMonitorDisplayDetailsTitle.text(for: language))
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(MacTheme.textPrimary)
-            Spacer(minLength: 0)
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(MacTheme.textSecondary)
-            .accessibilityLabel(ContractCopy.copyMonitorPowerDetailsClose.text(for: language))
-        }
-        .frame(height: 26)
-    }
-
-    private func quickActions(model: any PowerManagementModel) -> some View {
-        GlassEffectContainer(spacing: MacTheme.space2) {
-            HStack(spacing: MacTheme.space2) {
-                MonitorGlassActionButton(
-                    title: ContractCopy.copyMonitorDisplayActionSleep.text(for: language),
-                    symbol: "display"
-                ) {
-                    model.displaySleepNow()
-                }
-                MonitorGlassActionButton(
-                    title: ContractCopy.copyMonitorDisplayActionSettings.text(for: language),
-                    symbol: "gearshape"
-                ) {
-                    model.openDisplaySettings()
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(ContractCopy.copyMonitorDisplayActionsTitle.text(for: language))
-    }
-
-    private func closedLidCard(model: any PowerManagementModel) -> some View {
-        DisplaySettingsCard {
-            DisplaySectionHeader(
-                title: ContractCopy.copyMonitorDisplayClosedLidTitle.text(for: language),
-                symbol: "laptopcomputer"
+        VStack(spacing: 0) {
+            MonitorPopoverHeader(
+                systemImage: displaySymbol,
+                title: ContractCopy.copyMonitorDisplayDetailsTitle.text(for: language),
+                subtitle: stateText,
+                tint: display.state == .asleep ? MacTheme.textSecondary : MacTheme.brand,
+                closeLabel: ContractCopy.copyMonitorPowerDetailsClose.text(for: language),
+                onClose: onClose
             )
 
-            if model.helperStatus != .match || model.helperServiceState != .enabled {
-                MacAlert(
-                    message: ContractCopy.copyPowerAlertHelperMissing.text(for: language),
-                    kind: .warning,
-                    language: language
-                )
-            }
-            if !model.sleepProtectionEnabled || !model.powerConfig.enabled {
-                MacAlert(
-                    message: ContractCopy.copyPowerErrorMasterOff.text(for: language),
-                    kind: .warning,
-                    language: language
-                )
-            }
-            if let error = closedLidRuntimeError(model) {
-                MacAlert(message: error, kind: .error, language: language)
-            }
-            if let message = ClosedLidSettingsPresentation.guardMessage(
-                for: model.decision.safetyVetoes,
-                policy: model.closedLidPowerPolicy,
-                language: language
-            ) {
-                MacAlert(message: message, kind: .warning, language: language)
-            }
-
-            MacSettingRow(
-                title: ContractCopy.copyLidHoldPolicy.text(for: language),
-                description: ContractCopy.copyLidHoldPolicyHint.text(for: language)
-            ) {
-                Picker(
-                    ContractCopy.copyLidHoldPolicy.text(for: language),
-                    selection: Binding(
-                        get: { model.closedLidPowerPolicy },
-                        set: { model.setClosedLidPowerPolicy($0) }
-                    )
-                ) {
-                    ForEach(
-                        [ClosedLidPowerPolicy.sleep, .adapter, .battery, .any],
-                        id: \.stableID
-                    ) { policy in
-                        Text(policy.title.text(for: language))
-                            .tag(policy)
+            Form {
+                Section {
+                    LabeledContent(ContractCopy.copyMonitorDisplayBrightness.text(for: language)) {
+                        Text(brightnessText)
+                            .monospacedDigit()
+                    }
+                    LabeledContent(ContractCopy.copyMonitorDisplayPower.text(for: language)) {
+                        Text(powerText)
+                            .foregroundStyle(
+                                display.powerWatts == nil
+                                    ? MacTheme.textSecondary
+                                    : MacTheme.textPrimary
+                            )
+                            .monospacedDigit()
                     }
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .frame(minWidth: 250, alignment: .trailing)
-            }
 
-            if model.closedLidPowerPolicy == .battery || model.closedLidPowerPolicy == .any {
-                MacAlert(
-                    message: ContractCopy.copyLidWarning.text(for: language),
-                    kind: .warning,
-                    language: language
-                )
-            }
-
-            if ClosedLidSettingsPresentation.showsTimeCap(for: model.closedLidPowerPolicy) {
-                Divider().overlay(MacTheme.divider)
-
-                MacSettingRow(
-                    title: ContractCopy.copyMonitorDisplayTimeCap.text(for: language),
-                    description: ContractCopy.copyMonitorDisplayTimeCapHint.text(for: language)
-                ) {
-                    Picker(
-                        ContractCopy.copyMonitorDisplayTimeCap.text(for: language),
-                        selection: Binding(
-                            get: { Int(model.powerConfig.closedLidTimeCapMinutes) },
-                            set: { model.setPowerClosedLidTimeCapMinutes($0) }
-                        )
-                    ) {
-                        ForEach(ClosedLidSettingsPresentation.timeCapOptions, id: \.self) { minutes in
-                            Text(SettingsFormat.duration(seconds: Int64(minutes) * 60, language: language))
-                                .tag(minutes)
-                        }
+                Section {
+                    LabeledContent(ContractCopy.copyPowerStatusExternalDisplay.text(for: language)) {
+                        Text(externalDisplayText)
+                            .monospacedDigit()
                     }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .frame(minWidth: 140, alignment: .trailing)
-                }
-
-                Divider().overlay(MacTheme.divider)
-
-                MacSettingRow(title: ContractCopy.copyMonitorDisplayMode.text(for: language)) {
-                    Picker(
-                        ContractCopy.copyMonitorDisplayMode.text(for: language),
-                        selection: Binding(
-                            get: { effectiveMode(for: model) },
-                            set: { model.setDisplayClosedLidMode($0) }
-                        )
-                    ) {
-                        Text(ContractCopy.copyMonitorDisplayModeOff.text(for: language))
-                            .tag(ClosedLidDisplayMode.displayOff)
-                        Text(ContractCopy.copyMonitorDisplayModeBlack.text(for: language))
-                            .tag(ClosedLidDisplayMode.blackScreenPipeline)
+                    LabeledContent(ContractCopy.copyMonitorDisplayResolution.text(for: language)) {
+                        Text(resolutionText)
+                            .monospacedDigit()
                     }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .frame(minWidth: 210, alignment: .trailing)
-                    .disabled(model.helperStatus != .match)
-                }
-
-                if !model.closedLidZeroBrightnessAvailability.isAvailable {
-                    Text(ContractCopy.copyPowerRulesClosedLidZeroBrightnessUnavailable.text(for: language))
-                        .font(.caption)
-                        .foregroundStyle(MacTheme.warningText)
-                }
-
-                Divider().overlay(MacTheme.divider)
-
-                MacSettingRow(
-                    title: ContractCopy.copyPowerRulesExternalDisplay.text(for: language),
-                    description: ContractCopy.copyPowerRulesExternalDisplayHint.text(for: language)
-                ) {
-                    MacSwitch(
-                        label: ContractCopy.copyPowerRulesExternalDisplay.text(for: language),
-                        isOn: Binding(
-                            get: { model.displayConfig.pauseWhenExternalDisplayConnected },
-                            set: { model.setDisplayPauseWithExternalDisplay($0) }
-                        ),
-                        isEnabled: model.helperStatus == .match
-                    )
+                    LabeledContent(ContractCopy.copyMonitorDisplayRefreshRate.text(for: language)) {
+                        Text(refreshRateText)
+                            .monospacedDigit()
+                    }
                 }
             }
-
-            Divider().overlay(MacTheme.divider)
-
-            if let error = model.closedLidZeroBrightnessError, !error.isEmpty,
-               model.displayConfig.closedLidDisplayMode == .blackScreenPipeline {
-                MacAlert(
-                    message: "\(ContractCopy.copyPowerRulesClosedLidZeroBrightnessFailed.text(for: language)) \(error)",
-                    kind: .warning,
-                    language: language
-                )
-            }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .scrollIndicators(.automatic)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .frame(
+            width: MonitorPopoverMetrics.width,
+            height: MonitorPopoverMetrics.height(override: 420)
+        )
     }
 
     private var displaySymbol: String {
         switch display.state {
-        case .active: "display"
-        case .asleep: "display"
-        case .offline: "display.trianglebadge.exclamationmark"
-        case .unknown: "display"
+        case .active, .asleep, .unknown:
+            "display"
+        case .offline:
+            "display.trianglebadge.exclamationmark"
         }
     }
 
-    private func effectiveMode(for model: any PowerManagementModel) -> ClosedLidDisplayMode {
-        guard model.displayConfig.keepAwakeWhenLidClosed else { return .system }
-        return model.displayConfig.closedLidDisplayMode == .system
-            ? .blackScreenPipeline
-            : model.displayConfig.closedLidDisplayMode
-    }
-
-    private func closedLidRuntimeError(_ model: any PowerManagementModel) -> String? {
-        guard let error = model.executionError,
-              error != model.closedLidZeroBrightnessError
-        else { return nil }
-        return switch error {
-        case "helper-unavailable":
-            ContractCopy.copyPowerAlertHelperMissing.text(for: language)
-        case "lid-hold-not-applied":
-            ContractCopy.copyPowerErrorLidNotApplied.text(for: language)
-        default:
-            error
+    private var stateText: String {
+        switch display.state {
+        case .active: ContractCopy.copyMonitorDisplayStatusActive.text(for: language)
+        case .asleep: ContractCopy.copyMonitorDisplayStatusAsleep.text(for: language)
+        case .offline: ContractCopy.copyMonitorDisplayStatusOffline.text(for: language)
+        case .unknown: ContractCopy.copyMonitorStateUnknown.text(for: language)
         }
     }
 
-}
-
-private struct DisplaySectionHeader: View {
-    let title: String
-    let symbol: String
-
-    var body: some View {
-        Label {
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(MacTheme.textPrimary)
-        } icon: {
-            Image(systemName: symbol)
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(MacTheme.brand)
-        }
-        .accessibilityAddTraits(.isHeader)
+    private var brightnessText: String {
+        display.brightnessPercent.map { "\(Int(min(100, max(0, $0)).rounded()))%" }
+            ?? ContractCopy.copyMonitorUnavailable.text(for: language)
     }
-}
 
-private struct DisplaySettingsCard<Content: View>: View {
-    @ViewBuilder var content: Content
+    private var powerText: String {
+        display.powerWatts == nil
+            ? ContractCopy.copyMonitorUnavailable.text(for: language)
+            : MonitorPowerFormat.watts(display.powerWatts)
+    }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: MacTheme.space3) {
-            content
+    private var externalDisplayText: String {
+        guard let count = display.externalDisplayCount else {
+            return ContractCopy.copyMonitorUnavailable.text(for: language)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(MacTheme.space4)
-        .popoverContentSurface()
-        .accessibilityElement(children: .contain)
+        return count == 0
+            ? ContractCopy.copyPowerStatusNoExternalDisplay.text(for: language)
+            : String(count)
+    }
+
+    private var resolutionText: String {
+        guard let width = display.pixelWidth, let height = display.pixelHeight else {
+            return ContractCopy.copyMonitorUnavailable.text(for: language)
+        }
+        return "\(width) × \(height)"
+    }
+
+    private var refreshRateText: String {
+        guard let refreshRate = display.refreshRate, refreshRate.isFinite else {
+            return ContractCopy.copyMonitorUnavailable.text(for: language)
+        }
+        return String(format: "%.0f Hz", refreshRate)
     }
 }

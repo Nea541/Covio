@@ -11,7 +11,6 @@ struct MonitorTabView: View {
     let popoverCoordinator: HubPopoverCoordinator?
     private let runsSampling: Bool
     private let powerPopoverInitiallyPresented: Bool
-    private let powerPopoverInitialTab: MonitorPowerDetailTab
     private let displayPopoverInitiallyPresented: Bool
     private let screenPowerRequest: ScreenPowerSearchRequest?
     private let onConsumeScreenPowerRequest: (Int) -> Void
@@ -34,7 +33,6 @@ struct MonitorTabView: View {
         initialPowerHistory: MonitorPowerHistory = MonitorPowerHistory(),
         runsSampling: Bool = true,
         powerPopoverInitiallyPresented: Bool = false,
-        powerPopoverInitialTab: MonitorPowerDetailTab = .details,
         displayPopoverInitiallyPresented: Bool = false,
         screenPowerRequest: ScreenPowerSearchRequest? = nil,
         onConsumeScreenPowerRequest: @escaping (Int) -> Void = { _ in }
@@ -45,7 +43,6 @@ struct MonitorTabView: View {
         self.popoverCoordinator = popoverCoordinator
         self.runsSampling = runsSampling
         self.powerPopoverInitiallyPresented = powerPopoverInitiallyPresented
-        self.powerPopoverInitialTab = powerPopoverInitialTab
         self.displayPopoverInitiallyPresented = displayPopoverInitiallyPresented
         self.screenPowerRequest = screenPowerRequest
         self.onConsumeScreenPowerRequest = onConsumeScreenPowerRequest
@@ -271,11 +268,9 @@ struct MonitorTabView: View {
                 history: powerHistory,
                 language: language,
                 reduceMotion: reduceMotion,
-                runtime: runtime,
                 powerModel: powerModel,
                 popoverCoordinator: popoverCoordinator,
                 popoverInitiallyPresented: powerPopoverInitiallyPresented,
-                popoverInitialTab: powerPopoverInitialTab,
                 screenPowerRequest: screenPowerRequest,
                 onConsumeScreenPowerRequest: onConsumeScreenPowerRequest,
                 onOpenApp: openApplication
@@ -286,11 +281,9 @@ struct MonitorTabView: View {
                 history: powerHistory,
                 language: language,
                 reduceMotion: reduceMotion,
-                runtime: runtime,
                 powerModel: powerModel,
                 popoverCoordinator: popoverCoordinator,
                 popoverInitiallyPresented: powerPopoverInitiallyPresented,
-                popoverInitialTab: powerPopoverInitialTab,
                 screenPowerRequest: screenPowerRequest,
                 onConsumeScreenPowerRequest: onConsumeScreenPowerRequest,
                 onOpenApp: openApplication
@@ -411,11 +404,9 @@ private struct MonitorPowerCard: View {
     let history: MonitorPowerHistory
     let language: AppLanguage
     let reduceMotion: Bool
-    let runtime: AppRuntime?
     let powerModel: (any PowerManagementModel)?
     let popoverCoordinator: HubPopoverCoordinator?
     let popoverInitiallyPresented: Bool
-    let popoverInitialTab: MonitorPowerDetailTab
     let screenPowerRequest: ScreenPowerSearchRequest?
     let onConsumeScreenPowerRequest: (Int) -> Void
     let onOpenApp: (String) -> Void
@@ -561,10 +552,6 @@ private struct MonitorPowerCard: View {
                         power: power,
                         history: history,
                         language: language,
-                        reduceMotion: reduceMotion,
-                        runtime: runtime,
-                        powerModel: nil,
-                        initialTab: popoverInitialTab,
                         onOpenApp: onOpenApp,
                         onClose: { setDetailsPresented(false) }
                     )
@@ -939,200 +926,141 @@ private struct MonitorPowerDualLineChart: View {
 
 // MARK: - 可展开详情
 
-enum MonitorPowerDetailTab: Hashable {
-    case details
-    case power
-}
-
 struct MonitorPowerDetailPanel: View {
     let power: MonitorSnapshot.Power
     let history: MonitorPowerHistory
     let language: AppLanguage
-    let reduceMotion: Bool
-    let runtime: AppRuntime?
-    let powerModel: (any PowerManagementModel)?
     let onOpenApp: (String) -> Void
     let onClose: () -> Void
 
-    @State private var selectedTab: MonitorPowerDetailTab
-
-    init(
-        power: MonitorSnapshot.Power,
-        history: MonitorPowerHistory,
-        language: AppLanguage,
-        reduceMotion: Bool,
-        runtime: AppRuntime?,
-        powerModel: (any PowerManagementModel)? = nil,
-        initialTab: MonitorPowerDetailTab = .details,
-        onOpenApp: @escaping (String) -> Void,
-        onClose: @escaping () -> Void
-    ) {
-        self.power = power
-        self.history = history
-        self.language = language
-        self.reduceMotion = reduceMotion
-        self.runtime = runtime
-        self.powerModel = powerModel
-        self.onOpenApp = onOpenApp
-        self.onClose = onClose
-        _selectedTab = State(initialValue: powerModel == nil ? .details : initialTab)
-    }
-
-    private var detailHeight: CGFloat {
-        let available = NSScreen.main?.visibleFrame.height ?? 800
-        return min(MonitorPowerDetailLayoutPolicy.fullHeight, max(300, available - 140))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header
-            if powerModel != nil {
-                Picker(ContractCopy.copyPowerPopoverTitle.text(for: language), selection: $selectedTab) {
-                    Text(ContractCopy.copyPowerPopoverDetails.text(for: language))
-                        .tag(MonitorPowerDetailTab.details)
-                    Text(ContractCopy.copyPowerPopoverPower.text(for: language))
-                        .tag(MonitorPowerDetailTab.power)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .accessibilityLabel(ContractCopy.copyPowerPopoverTitle.text(for: language))
-            }
+        VStack(spacing: 0) {
+            MonitorPopoverHeader(
+                systemImage: "powerplug.fill",
+                title: ContractCopy.copyMonitorPowerDetailsTitle.text(for: language),
+                subtitle: supplyText,
+                tint: accent,
+                closeLabel: ContractCopy.copyMonitorPowerDetailsClose.text(for: language),
+                onClose: onClose
+            )
 
-            if selectedTab == .power, let powerModel {
-                PowerManagementView(model: powerModel)
-            } else {
-                GeometryReader { proxy in
-                    detailsContent(height: proxy.size.height)
+            Form {
+                if power.hasBattery {
+                    Section {
+                        LabeledContent(ContractCopy.copyHubWidgetBatteryTitle.text(for: language)) {
+                            Text(MonitorPowerFormat.percent(power.batteryPercent))
+                                .monospacedDigit()
+                        }
+                        LabeledContent(ContractCopy.copyMonitorPowerTemperature.text(for: language)) {
+                            Text(MonitorPowerFormat.temperature(power.temperatureCelsius))
+                                .monospacedDigit()
+                        }
+                        LabeledContent(ContractCopy.copyMonitorPowerDraw.text(for: language)) {
+                            Text(MonitorPowerFormat.watts(power.watts))
+                                .monospacedDigit()
+                        }
+                    }
                 }
-            }
-        }
-        .padding(MacTheme.space4)
-        .frame(width: 560, height: detailHeight)
-    }
 
-    @ViewBuilder
-    private func detailsContent(height: CGFloat) -> some View {
-        let visibility = MonitorPowerDetailLayoutPolicy.resolve(height: height)
-        VStack(alignment: .leading, spacing: 8) {
-            if power.hasBattery {
-                MonitorPowerChargeLimitControls(
-                    runtime: runtime,
-                    power: power,
-                    language: language
-                )
-            }
-            if visibility.showsTopApps {
                 topAppsSection
-            }
-            if visibility.showsHistory {
                 historySection
-            }
-            if visibility.showsEstimate, power.hasBattery {
-                estimateSection
-            }
-            if visibility.showsCharging,
-               power.hasBattery,
-               power.supply == .charging || power.supply == .adapter {
-                chargingSection
-            }
-            if visibility.showsEvents {
+
+                if power.hasBattery {
+                    estimateSection
+                    if power.supply == .charging || power.supply == .adapter {
+                        chargingSection
+                    }
+                }
+
                 eventsSection
             }
-            Spacer(minLength: 0)
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .scrollIndicators(.automatic)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(
+            width: MonitorPopoverMetrics.width,
+            height: MonitorPopoverMetrics.height()
+        )
     }
 
-    private var header: some View {
-        HStack(spacing: MacTheme.space2) {
-            Image(systemName: "powerplug.fill")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(accent)
-            Text(
-                selectedTab == .power
-                    ? ContractCopy.copyPowerPopoverTitle.text(for: language)
-                    : ContractCopy.copyMonitorPowerDetailsTitle.text(for: language)
-            )
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(MacTheme.textPrimary)
-            Spacer(minLength: 0)
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(MacTheme.textSecondary)
-            .accessibilityLabel(ContractCopy.copyMonitorPowerDetailsClose.text(for: language))
+    private var supplyText: String {
+        switch power.supply {
+        case .battery:
+            ContractCopy.copyMonitorPowerStateBattery.text(for: language)
+        case .charging:
+            ContractCopy.copyMonitorStateCharging.text(for: language)
+        case .adapter:
+            ContractCopy.copyMonitorPowerStateConnected.text(for: language)
+        case .unknown:
+            ContractCopy.copyMonitorStateUnknown.text(for: language)
         }
-        .frame(height: 26)
     }
 
     private var accent: Color {
         switch power.supply {
-        case .charging, .adapter: MacTheme.successText
-        case .battery: MacTheme.brand
-        case .unknown: MacTheme.textSecondary
+        case .charging, .adapter:
+            MacTheme.successText
+        case .battery:
+            MacTheme.brand
+        case .unknown:
+            MacTheme.textSecondary
         }
     }
 
     private var topAppsSection: some View {
-        MonitorPowerDetailSection(
-            title: ContractCopy.copyMonitorPowerTopApps.text(for: language)
-        ) {
+        Section {
             if power.energyDataAvailable, !power.topApps.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(power.topApps.prefix(3))) { app in
-                        if let bundlePath = app.bundlePath {
-                            Button {
-                                onOpenApp(bundlePath)
-                            } label: {
-                                topAppRow(app)
-                            }
-                            .buttonStyle(.plain)
-                            .contentShape(Rectangle())
-                            .frame(height: 28)
-                            .accessibilityLabel(
-                                "\(app.name), \(MonitorPowerFormat.energy(app.energyMilliwattHours)), \(MonitorPowerFormat.share(app.share))"
-                            )
-                        } else {
+                ForEach(Array(power.topApps.prefix(3))) { app in
+                    if let bundlePath = app.bundlePath {
+                        Button {
+                            onOpenApp(bundlePath)
+                        } label: {
                             topAppRow(app)
-                                .frame(height: 28)
                         }
+                        .buttonStyle(.plain)
+                        .contentShape(Rectangle())
+                        .accessibilityLabel(
+                            "\(app.name), \(MonitorPowerFormat.energy(app.energyMilliwattHours)), \(MonitorPowerFormat.share(app.share))"
+                        )
+                    } else {
+                        topAppRow(app)
                     }
                 }
             } else {
                 emptyRow(ContractCopy.copyMonitorPowerNoData.text(for: language))
             }
+        } header: {
+            Text(ContractCopy.copyMonitorPowerTopApps.text(for: language))
+                .accessibilityAddTraits(.isHeader)
         }
     }
 
     private func topAppRow(_ app: MonitorSnapshot.Power.TopApp) -> some View {
         HStack(spacing: MacTheme.space2) {
             Text(app.name)
-                .font(.system(size: 10, weight: .medium))
+                .font(.callout)
                 .foregroundStyle(MacTheme.textPrimary)
                 .lineLimit(1)
-            Spacer(minLength: 4)
+            Spacer(minLength: MacTheme.space2)
             Text(MonitorPowerFormat.energy(app.energyMilliwattHours))
-                .font(.system(size: 9, weight: .medium, design: .rounded))
+                .font(.caption)
                 .foregroundStyle(MacTheme.textSecondary)
                 .monospacedDigit()
             Text(MonitorPowerFormat.share(app.share))
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(accent)
                 .monospacedDigit()
-                .frame(width: 36, alignment: .trailing)
+                .frame(width: 42, alignment: .trailing)
         }
+        .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
     }
 
     private var historySection: some View {
         let points = history.minutePoints
-        return MonitorPowerDetailSection(
-            title: ContractCopy.copyMonitorPowerHistoryTitle.text(for: language)
-        ) {
-            HStack(spacing: 10) {
+        return Section {
+            HStack(spacing: MacTheme.space3) {
                 detailLegend(
                     symbol: "bolt.fill",
                     value: MonitorPowerFormat.watts(points.last?.watts),
@@ -1155,96 +1083,97 @@ struct MonitorPowerDetailPanel: View {
                 emptyText: ContractCopy.copyMonitorPowerHistoryAccumulating.text(for: language)
             )
             .frame(height: 104)
+        } header: {
+            Text(ContractCopy.copyMonitorPowerHistoryTitle.text(for: language))
+                .accessibilityAddTraits(.isHeader)
         }
     }
 
     private var estimateSection: some View {
-        MonitorPowerDetailSection(
-            title: ContractCopy.copyMonitorPowerRemaining.text(for: language)
-        ) {
-            MonitorPowerDetailRow(
-                label: ContractCopy.copyMonitorPowerRemaining.text(for: language),
-                value: MonitorPowerFormat.remaining(power.remainingSeconds, language: language),
-                symbol: "hourglass"
-            )
-            MonitorPowerDetailRow(
-                label: ContractCopy.copyMonitorPowerAverageDraw.text(for: language),
-                value: MonitorPowerFormat.watts(power.averageWatts),
-                symbol: "chart.line.uptrend.xyaxis"
-            )
+        Section {
+            LabeledContent(ContractCopy.copyMonitorPowerRemaining.text(for: language)) {
+                Text(MonitorPowerFormat.remaining(power.remainingSeconds, language: language))
+                    .monospacedDigit()
+            }
+            LabeledContent(ContractCopy.copyMonitorPowerAverageDraw.text(for: language)) {
+                Text(MonitorPowerFormat.watts(power.averageWatts))
+                    .monospacedDigit()
+            }
+        } footer: {
             Text(ContractCopy.copyMonitorPowerEstimateBasis.text(for: language))
-                .font(.system(size: 8, weight: .medium))
+                .font(.caption)
                 .foregroundStyle(MacTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var chargingSection: some View {
-        MonitorPowerDetailSection(
-            title: ContractCopy.copyMonitorPowerChargeTitle.text(for: language)
-        ) {
-            MonitorPowerDetailRow(
-                label: ContractCopy.copyMonitorPowerChargePower.text(for: language),
-                value: MonitorPowerFormat.watts(power.chargePowerWatts),
-                symbol: "bolt.fill",
-                color: MacTheme.successText
-            )
-            MonitorPowerDetailRow(
-                label: ContractCopy.copyMonitorPowerChargeTimeToFull.text(for: language),
-                value: MonitorPowerFormat.remaining(power.timeToFullSeconds, language: language),
-                symbol: "timer"
-            )
-            MonitorPowerDetailRow(
-                label: ContractCopy.copyMonitorPowerChargeHealth.text(for: language),
-                value: MonitorPowerFormat.percent(power.batteryHealthPercent),
-                symbol: "heart.text.square"
-            )
+        Section {
+            LabeledContent(ContractCopy.copyMonitorPowerChargePower.text(for: language)) {
+                Text(MonitorPowerFormat.watts(power.chargePowerWatts))
+                    .monospacedDigit()
+            }
+            LabeledContent(ContractCopy.copyMonitorPowerChargeTimeToFull.text(for: language)) {
+                Text(MonitorPowerFormat.remaining(power.timeToFullSeconds, language: language))
+                    .monospacedDigit()
+            }
+            LabeledContent(ContractCopy.copyMonitorPowerChargeHealth.text(for: language)) {
+                Text(MonitorPowerFormat.percent(power.batteryHealthPercent))
+                    .monospacedDigit()
+            }
+        } header: {
+            Text(ContractCopy.copyMonitorPowerChargeTitle.text(for: language))
+                .accessibilityAddTraits(.isHeader)
         }
     }
 
     private var eventsSection: some View {
-        MonitorPowerDetailSection(
-            title: ContractCopy.copyMonitorPowerEventsTitle.text(for: language)
-        ) {
+        Section {
             if power.events.isEmpty {
                 emptyRow(ContractCopy.copyMonitorPowerNoData.text(for: language))
             } else {
                 ForEach(Array(power.events.suffix(3).reversed())) { event in
                     HStack(spacing: MacTheme.space2) {
                         Image(systemName: eventSymbol(event.kind))
-                            .font(.system(size: 8, weight: .semibold))
+                            .font(.caption)
                             .foregroundStyle(eventColor(event.kind))
-                            .frame(width: 12)
+                            .frame(width: 16)
                         Text(eventText(event.kind))
-                            .font(.system(size: 9, weight: .medium))
+                            .font(.callout)
                             .foregroundStyle(MacTheme.textPrimary)
-                        Spacer(minLength: 4)
+                        Spacer(minLength: MacTheme.space2)
                         Text(MonitorPowerFormat.eventTime(event.at, language: language))
-                            .font(.system(size: 8, weight: .medium, design: .rounded))
+                            .font(.caption)
                             .foregroundStyle(MacTheme.textSecondary)
+                            .monospacedDigit()
                     }
-                    .frame(height: 22)
+                    .frame(minHeight: 24)
                 }
             }
+        } header: {
+            Text(ContractCopy.copyMonitorPowerEventsTitle.text(for: language))
+                .accessibilityAddTraits(.isHeader)
         }
     }
 
     private func detailLegend(symbol: String, value: String, color: Color) -> some View {
-        HStack(spacing: 3) {
+        HStack(spacing: MacTheme.space1) {
             Image(systemName: symbol)
-                .font(.system(size: 7, weight: .semibold))
+                .font(.caption)
                 .foregroundStyle(color)
             Text(value)
-                .font(.system(size: 8, weight: .semibold, design: .rounded))
+                .font(.caption)
                 .foregroundStyle(MacTheme.textPrimary)
                 .monospacedDigit()
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func emptyRow(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 9, weight: .medium))
+        Label(text, systemImage: "tray")
+            .font(.callout)
             .foregroundStyle(MacTheme.textSecondary)
-            .frame(maxWidth: .infinity, minHeight: 42, alignment: .center)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
     }
 
     private func eventText(_ kind: MonitorPowerEvent.Kind) -> String {
@@ -1268,325 +1197,6 @@ struct MonitorPowerDetailPanel: View {
         case .connected, .fullyCharged: MacTheme.successText
         case .disconnected: MacTheme.textSecondary
         }
-    }
-}
-
-private struct MonitorPowerChargeLimitControls: View {
-    let runtime: AppRuntime?
-    let power: MonitorSnapshot.Power
-    let language: AppLanguage
-
-    @State private var pendingLimit: Double
-    @State private var pendingActiveDischarge: Bool
-    @State private var busy = false
-    @State private var localError: String?
-
-    init(runtime: AppRuntime?, power: MonitorSnapshot.Power, language: AppLanguage) {
-        self.runtime = runtime
-        self.power = power
-        self.language = language
-        _pendingLimit = State(
-            initialValue: Double(
-                runtime?.config.chargeLimitPercent
-                    ?? DEFAULT_CHARGE_LIMIT_PERCENT
-            )
-        )
-        _pendingActiveDischarge = State(
-            initialValue: runtime?.config.chargeLimitActiveDischarge ?? false
-        )
-    }
-
-    private var isEnabled: Bool { runtime?.config.chargeLimitEnabled == true }
-
-    private var status: ChargeLimitHelperStatus? { runtime?.chargeLimitStatus }
-
-    private var controlsDisabled: Bool {
-        busy || runtime?.helperStatus != .match || status?.phase == "unsupported"
-    }
-
-    private var statusSymbol: String {
-        guard runtime != nil, runtime?.helperStatus == .match else {
-            return "exclamationmark.triangle.fill"
-        }
-        if localError != nil { return "exclamationmark.triangle.fill" }
-        guard runtime?.config.chargeLimitEnabled == true else { return "gearshape.fill" }
-        guard let status else { return "exclamationmark.triangle.fill" }
-        if status.bypassEngaged { return "powerplug.fill" }
-        return switch status.phase {
-        case "charging", "full": "bolt.fill"
-        case "discharging": "arrow.down.circle.fill"
-        case "stoppingDischarge": "arrow.down.circle"
-        case "holding", "sailing", "aboveLimit": "pause.circle.fill"
-        case "applying", "calibration", "systemProtection": "arrow.triangle.2.circlepath"
-        case "unplugged": "powerplug"
-        case "unsupported", "conflict", "error": "exclamationmark.triangle.fill"
-        default: "gearshape.fill"
-        }
-    }
-
-    private var statusColor: Color {
-        guard runtime?.helperStatus == .match else { return MacTheme.warningText }
-        if localError != nil { return MacTheme.errorText }
-        guard runtime?.config.chargeLimitEnabled == true else { return MacTheme.textSecondary }
-        guard let status else { return MacTheme.warningText }
-        if status.bypassEngaged { return MacTheme.successText }
-        return switch status.phase {
-        case "charging", "full", "holding", "sailing", "aboveLimit":
-            MacTheme.successText
-        case "discharging", "stoppingDischarge":
-            MacTheme.warningText
-        case "applying", "calibration", "systemProtection", "unplugged":
-            MacTheme.warningText
-        case "unsupported", "conflict", "error": MacTheme.errorText
-        default: MacTheme.textSecondary
-        }
-    }
-
-    private var statusText: String {
-        guard let runtime else {
-            return ContractCopy.copyMonitorPowerChargeLimitHelperRequired.text(for: language)
-        }
-        guard runtime.helperStatus == .match else {
-            return ContractCopy.copyMonitorPowerChargeLimitHelperRequired.text(for: language)
-        }
-        if let localError { return localError }
-        guard runtime.config.chargeLimitEnabled else {
-            return ContractCopy.copyMonitorPowerChargeLimitStateSystem.text(for: language)
-        }
-        guard let status, status.enabled else {
-            return ContractCopy.copyMonitorPowerChargeLimitFailed.text(for: language)
-        }
-        if status.bypassEngaged {
-            return ContractCopy.copyMonitorPowerChargeLimitStateBypass.text(for: language)
-        }
-        return switch status.phase {
-        case "applying":
-            ContractCopy.copyMonitorPowerChargeLimitApplying.text(for: language)
-        case "discharging":
-            ContractCopy.copyMonitorPowerChargeLimitStateDischarging.text(for: language)
-        case "stoppingDischarge":
-            ContractCopy.copyMonitorPowerChargeLimitStateStoppingDischarge.text(for: language)
-        case "charging":
-            ContractCopy.copyMonitorStateCharging.text(for: language)
-        case "holding":
-            ContractCopy.copyMonitorPowerChargeLimitStateHolding.text(for: language)
-        case "sailing":
-            ContractCopy.copyMonitorPowerChargeLimitStateSailing.text(for: language)
-        case "aboveLimit":
-            ContractCopy.copyMonitorPowerChargeLimitStateAboveLimit.text(for: language)
-        case "full":
-            ContractCopy.copyMonitorStateCharged.text(for: language)
-        case "calibration":
-            ContractCopy.copyMonitorPowerChargeLimitStateCalibration.text(for: language)
-        case "systemProtection":
-            ContractCopy.copyMonitorPowerChargeLimitStateProtection.text(for: language)
-        case "conflict":
-            ContractCopy.copyMonitorPowerChargeLimitStateConflict.text(for: language)
-        case "unplugged":
-            ContractCopy.copyMonitorPowerChargeLimitStateUnplugged.text(for: language)
-        case "unsupported":
-            ContractCopy.copyMonitorPowerChargeLimitUnsupported.text(for: language)
-        case "helperMissing":
-            ContractCopy.copyMonitorPowerChargeLimitHelperRequired.text(for: language)
-        case "error":
-            ContractCopy.copyMonitorPowerChargeLimitStateError.text(for: language)
-        default:
-            ContractCopy.copyMonitorPowerChargeLimitStateSystem.text(for: language)
-        }
-    }
-
-    var body: some View {
-        MonitorPowerDetailSection(
-            title: ContractCopy.copyMonitorPowerChargeLimitTitle.text(for: language)
-        ) {
-            HStack(spacing: MacTheme.space2) {
-                Image(systemName: statusSymbol)
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(statusColor)
-                Text(statusText)
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(MacTheme.textPrimary)
-                    .lineLimit(2)
-                Spacer(minLength: 0)
-            }
-            .accessibilityElement(children: .combine)
-
-            HStack(spacing: MacTheme.space2) {
-                Text("\(Int(pendingLimit))%")
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(MacTheme.textPrimary)
-                    .monospacedDigit()
-                    .frame(width: 46, alignment: .leading)
-                Slider(value: $pendingLimit, in: 40...100, step: 5)
-                    .disabled(controlsDisabled)
-                    .accessibilityLabel(ContractCopy.copyMonitorPowerChargeLimitTitle.text(for: language))
-            }
-            .frame(height: 24)
-
-            HStack(spacing: 5) {
-                ForEach([50, 60, 70, 80, 90, 100], id: \.self) { value in
-                    Button("\(value)%") {
-                        pendingLimit = Double(value)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
-                    .frame(minWidth: 48, minHeight: 24)
-                    .contentShape(Rectangle())
-                    .disabled(controlsDisabled)
-                    .accessibilityLabel("\(value)%")
-                }
-                Spacer(minLength: 0)
-            }
-
-            MonitorPowerDetailRow(
-                label: ContractCopy.copyMonitorPowerChargeLimitCurrentCharge.text(for: language),
-                value: MonitorPowerFormat.percent(power.batteryPercent),
-                symbol: "battery.75percent"
-            )
-            MonitorPowerDetailRow(
-                label: ContractCopy.copyMonitorPowerChargeLimitCurrentTarget.text(for: language),
-                value: MonitorPowerFormat.percent(status?.targetPercent.map(Double.init)),
-                symbol: "scope"
-            )
-            MonitorPowerDetailRow(
-                label: ContractCopy.copyMonitorPowerChargeLimitResumeAt.text(for: language),
-                value: resumeText,
-                symbol: "arrow.clockwise"
-            )
-
-            Toggle(isOn: $pendingActiveDischarge) {
-                Text(ContractCopy.copyMonitorPowerChargeLimitActiveDischarge.text(for: language))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(MacTheme.textPrimary)
-            }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .disabled(
-                controlsDisabled ||
-                    pendingLimit >= 100 ||
-                    status?.activeDischargeSupported == false
-            )
-
-            if pendingActiveDischarge {
-                Text(ContractCopy.copyMonitorPowerChargeLimitActiveDischargeWarning.text(for: language))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(MacTheme.warningText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            HStack(spacing: MacTheme.space2) {
-                Button(isEnabled
-                    ? ContractCopy.copyMonitorPowerChargeLimitApply.text(for: language)
-                    : ContractCopy.copyMonitorPowerChargeLimitEnable.text(for: language)
-                ) {
-                    apply()
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .disabled(controlsDisabled)
-
-                if isEnabled || status?.enabled == true {
-                    Button(ContractCopy.copyMonitorPowerChargeLimitRestore.text(for: language)) {
-                        restore()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(busy || runtime?.helperStatus != .match)
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .task {
-            guard let runtime else { return }
-            while !Task.isCancelled {
-                runtime.refreshChargeLimitStatusInBackground()
-                do {
-                    try await Task.sleep(for: .seconds(5))
-                } catch {
-                    break
-                }
-            }
-        }
-        .onChange(of: runtime?.config.chargeLimitPercent) { _, value in
-            if let value { pendingLimit = Double(value) }
-        }
-        .onChange(of: runtime?.config.chargeLimitActiveDischarge) { _, value in
-            if let value { pendingActiveDischarge = value }
-        }
-        .onChange(of: runtime?.helperStatus) { _, _ in
-            runtime?.refreshChargeLimitStatus()
-        }
-    }
-
-    private var resumeText: String {
-        guard let limit = status?.userLimitPercent ?? runtime.map({ Int($0.config.chargeLimitPercent) })
-        else { return "—" }
-        let resume = ChargeLimitPolicy.shared.resumeThreshold(upperLimitPercent: Int32(limit))
-        return "\(resume)%"
-    }
-
-    private func apply() {
-        guard let runtime else { return }
-        busy = true
-        let success = runtime.applyChargeLimit(
-            Int(pendingLimit),
-            activeDischarge: pendingActiveDischarge
-        )
-        busy = false
-        localError = success ? nil : ContractCopy.copyMonitorPowerChargeLimitFailed.text(for: language)
-    }
-
-    private func restore() {
-        guard let runtime else { return }
-        busy = true
-        let success = runtime.restoreChargeLimit()
-        busy = false
-        localError = success ? nil : ContractCopy.copyMonitorPowerChargeLimitFailed.text(for: language)
-    }
-}
-
-private struct MonitorPowerDetailSection<Content: View>: View {
-    let title: String
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(MacTheme.textSecondary)
-                .lineLimit(1)
-            content
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .popoverContentSurface(cornerRadius: 9)
-    }
-}
-
-private struct MonitorPowerDetailRow: View {
-    let label: String
-    let value: String
-    let symbol: String
-    var color: Color = MacTheme.textPrimary
-
-    var body: some View {
-        HStack(spacing: MacTheme.space2) {
-            Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 12)
-            Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(MacTheme.textSecondary)
-            Spacer(minLength: 4)
-            Text(value)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(color)
-                .monospacedDigit()
-        }
-        .frame(height: 18)
-        .accessibilityElement(children: .combine)
     }
 }
 

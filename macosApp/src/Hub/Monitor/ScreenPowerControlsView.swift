@@ -1,7 +1,9 @@
-import AppKit
 import SwiftUI
 
 /// The single control surface opened by the Power and Screen cards in Monitor.
+///
+/// The popover uses a compact grouped form: system controls and section footers
+/// do the heavy lifting, so the panel stays dense without becoming a wall of cards.
 struct ScreenPowerControlPanel: View {
     let model: any PowerManagementModel
     let onClose: () -> Void
@@ -20,53 +22,22 @@ struct ScreenPowerControlPanel: View {
         self.panelHeightOverride = panelHeightOverride
     }
 
-    private var panelHeight: CGFloat {
-        if let panelHeightOverride { return panelHeightOverride }
-        let available = NSScreen.main?.visibleFrame.height ?? 800
-        return min(760, max(520, available - 100))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: MacTheme.space3) {
-            header
+        VStack(spacing: 0) {
+            MonitorPopoverHeader(
+                systemImage: "display.and.arrow.down",
+                title: ContractCopy.copyScreenPowerTitle.text(for: model.language),
+                subtitle: ContractCopy.copyScreenPowerSummary.text(for: model.language),
+                tint: MacTheme.brand,
+                closeLabel: ContractCopy.copyScreenPowerCloseControls.text(for: model.language),
+                onClose: onClose
+            )
             ScreenPowerControlsContent(model: model, initialTarget: initialTarget)
         }
-        .padding(MacTheme.space4)
-        .frame(width: 640, height: panelHeight)
-    }
-
-    private var header: some View {
-        HStack(alignment: .top, spacing: MacTheme.space3) {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(ContractCopy.copyScreenPowerTitle.text(for: model.language))
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(MacTheme.textPrimary)
-                    Text(ContractCopy.copyScreenPowerSummary.text(for: model.language))
-                        .font(.caption)
-                        .foregroundStyle(MacTheme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            } icon: {
-                Image(systemName: "display.and.arrow.down")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(MacTheme.brand)
-            }
-            .accessibilityAddTraits(.isHeader)
-
-            Spacer(minLength: MacTheme.space2)
-
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(MacTheme.textSecondary)
-            .accessibilityLabel(ContractCopy.copyScreenPowerCloseControls.text(for: model.language))
-        }
-        .frame(minHeight: 44)
+        .frame(
+            width: MonitorPopoverMetrics.width,
+            height: MonitorPopoverMetrics.height(override: panelHeightOverride)
+        )
     }
 }
 
@@ -79,7 +50,6 @@ struct ScreenPowerControlsContent: View {
     @State private var outcome: ScreenPowerOutcome?
     @State private var advancedRulesExpanded = false
     @State private var historyExpanded = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var language: AppLanguage { model.language }
 
@@ -100,19 +70,22 @@ struct ScreenPowerControlsContent: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: MacTheme.space4) {
-                    currentStateCard
-                        .id(ScreenPowerControlTarget.currentState.rawValue)
-                    lidOpenCard
-                        .id(ScreenPowerControlTarget.lidOpen.rawValue)
-                    lidClosedCard
-                        .id(ScreenPowerControlTarget.lidClosed.rawValue)
-                    historyCard
+            Form {
+                currentStateSection
+                if let chargeLimitModel = model as? any ChargeLimitControlModel,
+                   (model.observation.hasBattery ?? true) {
+                    ChargeLimitSection(
+                        model: chargeLimitModel,
+                        currentChargePercent: model.observation.batteryPercent.map { Int($0) },
+                        language: language
+                    )
                 }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(.bottom, MacTheme.space4)
+                lidOpenSection
+                lidClosedSection
+                historySection
             }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             .scrollIndicators(.automatic)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .onAppear {
@@ -126,193 +99,141 @@ struct ScreenPowerControlsContent: View {
 
     // MARK: - Current state
 
-    private var currentStateCard: some View {
-        ScreenPowerSettingsCard {
-            HStack(alignment: .center, spacing: MacTheme.space3) {
-                sectionHeader(
-                    title: ContractCopy.copyScreenPowerCurrentStateTitle.text(for: language),
-                    symbol: "waveform.path.ecg"
+    private var currentStateSection: some View {
+        Section {
+            Toggle(
+                ContractCopy.copyOverviewRulesMaster.text(for: language),
+                isOn: Binding(
+                    get: { model.powerConfig.enabled },
+                    set: { model.setPowerEnabled($0) }
                 )
-                Spacer(minLength: MacTheme.space3)
-                Text(ContractCopy.copyOverviewRulesMaster.text(for: language))
-                    .font(.callout)
-                    .foregroundStyle(MacTheme.textSecondary)
-                MacSwitch(
-                    label: ContractCopy.copyOverviewRulesMaster.text(for: language),
-                    isOn: Binding(
-                        get: { model.powerConfig.enabled },
-                        set: { model.setPowerEnabled($0) }
-                    ),
-                    size: .regular
-                )
-            }
+            )
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .help(ContractCopy.copyPowerDescriptionMaster.text(for: language))
+            .id(ScreenPowerControlTarget.currentState.rawValue)
 
-            HStack(alignment: .center, spacing: MacTheme.space4) {
-                ZStack {
-                    Circle()
-                        .fill(currentTint.opacity(0.12))
-                    Image(systemName: currentSymbol)
-                        .font(.system(size: 23, weight: .medium))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(currentTint)
-                }
-                .frame(width: 54, height: 54)
+            HStack(alignment: .top, spacing: MacTheme.space2) {
+                Image(systemName: currentSymbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(currentTint)
+                    .frame(width: 20, height: 20)
+                    .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: MacTheme.space1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(currentHeadline)
-                        .font(.title3.weight(.semibold))
+                        .font(.headline)
                         .foregroundStyle(MacTheme.textPrimary)
                     Text(currentReason)
-                        .font(.callout)
+                        .font(.caption)
                         .foregroundStyle(MacTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-
-                Spacer(minLength: MacTheme.space2)
+                Spacer(minLength: 0)
             }
+            .padding(.vertical, 2)
             .accessibilityElement(children: .combine)
 
-            rowDivider()
-
-            HStack(alignment: .top, spacing: MacTheme.space5) {
-                ScreenPowerMetric(
-                    title: ContractCopy.copyMonitorDisplayStatusTitle.text(for: language),
-                    value: lidValue
-                )
-                ScreenPowerMetric(
-                    title: ContractCopy.copyMonitorBatterySource.text(for: language),
-                    value: powerSourceValue
-                )
-                ScreenPowerMetric(
-                    title: ContractCopy.copyPowerSectionSafety.text(for: language),
-                    value: guardValue
-                )
-                ScreenPowerMetric(
-                    title: ContractCopy.copyPowerStatusExternalDisplay.text(for: language),
-                    value: externalDisplayValue
-                )
-            }
-
-            Divider().overlay(MacTheme.divider)
-
-            GlassEffectContainer(spacing: MacTheme.space2) {
-                HStack(spacing: MacTheme.space2) {
-                    MonitorGlassActionButton(
-                        title: ContractCopy.copyMonitorDisplayActionSleep.text(for: language),
-                        symbol: "display"
-                    ) {
-                        model.displaySleepNow()
-                    }
-                    MonitorGlassActionButton(
-                        title: ContractCopy.copyMonitorDisplayActionSettings.text(for: language),
-                        symbol: "gearshape"
-                    ) {
-                        model.openDisplaySettings()
-                    }
-                    Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: MacTheme.space2) {
+                HStack(alignment: .top, spacing: MacTheme.space4) {
+                    statusMetric(
+                        title: ContractCopy.copyMonitorDisplayStatusTitle.text(for: language),
+                        value: lidValue
+                    )
+                    statusMetric(
+                        title: ContractCopy.copyMonitorBatterySource.text(for: language),
+                        value: powerSourceValue
+                    )
                 }
+                HStack(alignment: .top, spacing: MacTheme.space4) {
+                    statusMetric(
+                        title: ContractCopy.copyPowerSectionSafety.text(for: language),
+                        value: guardValue
+                    )
+                    statusMetric(
+                        title: ContractCopy.copyPowerStatusExternalDisplay.text(for: language),
+                        value: externalDisplayValue
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: MacTheme.space2) {
+                Button {
+                    model.displaySleepNow()
+                } label: {
+                    Label(
+                        ContractCopy.copyMonitorDisplayActionSleep.text(for: language),
+                        systemImage: "display"
+                    )
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button {
+                    model.openDisplaySettings()
+                } label: {
+                    Label(
+                        ContractCopy.copyMonitorDisplayActionSettings.text(for: language),
+                        systemImage: "gearshape"
+                    )
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Spacer(minLength: 0)
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(ContractCopy.copyMonitorDisplayActionsTitle.text(for: language))
+        } header: {
+            Text(ContractCopy.copyScreenPowerCurrentStateTitle.text(for: language))
+                .accessibilityAddTraits(.isHeader)
+        } footer: {
+            VStack(alignment: .leading, spacing: MacTheme.space1) {
+                if hasExternalSleepConflict {
+                    MonitorFormNotice(
+                        message: ContractCopy.copyPowerAlertExternalConflict.text(for: language),
+                        kind: .error
+                    )
+                }
+                if thermalNeedsAttention {
+                    MonitorFormNotice(
+                        message: ContractCopy.copyPowerAlertThermal.text(for: language),
+                        kind: .warning
+                    )
+                }
+            }
         }
+    }
+
+    private func statusMetric(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(MacTheme.textSecondary)
+            Text(value)
+                .font(.callout)
+                .foregroundStyle(MacTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Lid open
 
-    private var lidOpenCard: some View {
-        ScreenPowerSettingsCard {
-            sectionHeader(
-                title: ContractCopy.copyScreenPowerLidOpenTitle.text(for: language),
-                symbol: "sun.max.fill"
-            )
-            Text(ContractCopy.copyPowerDescriptionMaster.text(for: language))
-                .font(.caption)
-                .foregroundStyle(MacTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if !model.sleepProtectionEnabled || !model.powerConfig.enabled {
-                MacAlert(
-                    message: ContractCopy.copyPowerErrorMasterOff.text(for: language),
-                    kind: .warning,
-                    language: language
+    private var lidOpenSection: some View {
+        Section {
+            LabeledContent(ContractCopy.copyPowerSectionSession.text(for: language)) {
+                Label(
+                    sessionIsActive
+                        ? ContractCopy.copyPowerSessionActive.text(for: language)
+                        : ContractCopy.copyPowerSessionInactive.text(for: language),
+                    systemImage: sessionIsActive ? "checkmark.circle.fill" : "pause.circle"
                 )
+                .foregroundStyle(sessionIsActive ? MacTheme.successText : MacTheme.textSecondary)
             }
-            if hasExternalSleepConflict {
-                MacAlert(
-                    message: ContractCopy.copyPowerAlertExternalConflict.text(for: language),
-                    kind: .error,
-                    language: language
-                )
-            }
-            if thermalNeedsAttention {
-                MacAlert(
-                    message: ContractCopy.copyPowerAlertThermal.text(for: language),
-                    kind: .warning,
-                    language: language
-                )
-            }
-
-            openLidSession
-
-            rowDivider()
-            ruleGroupTitle(ContractCopy.copyPowerSectionAutomatic.text(for: language))
-            settingToggleRow(
-                title: ContractCopy.copyPowerRulesAdapter.text(for: language),
-                isOn: Binding(
-                    get: { model.powerConfig.keepAwakeOnAdapter },
-                    set: { model.setPowerKeepAwakeOnAdapter($0) }
-                )
-            )
-            rowDivider()
-            settingToggleRow(
-                title: ContractCopy.copyPowerRulesBattery.text(for: language),
-                description: ContractCopy.copyPowerRulesBatteryHint.text(for: language),
-                isOn: Binding(
-                    get: { model.powerConfig.keepAwakeOnBattery },
-                    set: { model.setPowerKeepAwakeOnBattery($0) }
-                )
-            )
-
-            rowDivider()
-            DisclosureGroup(isExpanded: $advancedRulesExpanded) {
-                advancedRulesContent
-                    .padding(.top, MacTheme.space2)
-            } label: {
-                HStack(alignment: .center, spacing: MacTheme.space3) {
-                    Label {
-                        Text(ContractCopy.copyPowerSectionAdvanced.text(for: language))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(MacTheme.textPrimary)
-                    } icon: {
-                        Image(systemName: "shield.lefthalf.filled")
-                            .foregroundStyle(MacTheme.brand)
-                    }
-                    Spacer(minLength: MacTheme.space3)
-                }
-                .frame(minHeight: 44)
-            }
-        }
-    }
-
-    private var openLidSession: some View {
-        VStack(alignment: .leading, spacing: MacTheme.space3) {
-            HStack(alignment: .center, spacing: MacTheme.space3) {
-                Label {
-                    Text(ContractCopy.copyPowerSectionSession.text(for: language))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MacTheme.textPrimary)
-                } icon: {
-                    Image(systemName: "cup.and.saucer.fill")
-                        .foregroundStyle(MacTheme.brand)
-                }
-                Spacer(minLength: MacTheme.space3)
-                ScreenPowerPill(
-                    label: (sessionIsActive ? ContractCopy.copyPowerSessionActive : ContractCopy.copyPowerSessionInactive)
-                        .text(for: language),
-                    symbol: sessionIsActive ? "checkmark.circle.fill" : "pause.circle",
-                    tint: sessionIsActive ? MacTheme.successText : MacTheme.textSecondary
-                )
-            }
+            .id(ScreenPowerControlTarget.lidOpen.rawValue)
 
             if model.hasManualSession {
                 activeSessionSummary
@@ -321,371 +242,395 @@ struct ScreenPowerControlsContent: View {
             }
 
             if !supportingReasons.isEmpty {
-                VStack(alignment: .leading, spacing: MacTheme.space1) {
-                    ForEach(supportingReasons) { reason in
-                        sessionReasonRow(reason)
-                    }
-                }
+                supportingReasonsView
             }
 
-            if let message = safetyVetoMessage {
-                MacAlert(message: message, kind: .warning, language: language)
+            Toggle(isOn: Binding(
+                get: { model.powerConfig.keepAwakeOnAdapter },
+                set: { model.setPowerKeepAwakeOnAdapter($0) }
+            )) {
+                Text(ContractCopy.copyPowerRulesAdapter.text(for: language))
             }
-            if let error = powerExecutionError {
-                MacAlert(message: executionErrorText(error), kind: .error, language: language)
-            } else if let outcome {
-                MacAlert(message: outcome.message, kind: outcome.kind, language: language)
-            } else if let message = model.statusMessage, !message.isEmpty {
-                MacAlert(message: message, kind: .info, language: language)
+            .toggleStyle(.switch)
+            .controlSize(.small)
+
+            Toggle(isOn: Binding(
+                get: { model.powerConfig.keepAwakeOnBattery },
+                set: { model.setPowerKeepAwakeOnBattery($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ContractCopy.copyPowerRulesBattery.text(for: language))
+                    Text(ContractCopy.copyPowerRulesBatteryHint.text(for: language))
+                        .font(.caption)
+                        .foregroundStyle(MacTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+
+            DisclosureGroup(isExpanded: $advancedRulesExpanded) {
+                advancedRulesContent
+            } label: {
+                Label(
+                    ContractCopy.copyPowerSectionAdvanced.text(for: language),
+                    systemImage: "shield.lefthalf.filled"
+                )
+                .font(.callout)
+            }
+        } header: {
+            Text(ContractCopy.copyScreenPowerLidOpenTitle.text(for: language))
+                .accessibilityAddTraits(.isHeader)
+        } footer: {
+            VStack(alignment: .leading, spacing: MacTheme.space1) {
+                Text(ContractCopy.copyPowerDescriptionMaster.text(for: language))
+                    .font(.caption)
+                    .foregroundStyle(MacTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !model.sleepProtectionEnabled || !model.powerConfig.enabled {
+                    MonitorFormNotice(
+                        message: ContractCopy.copyPowerErrorMasterOff.text(for: language),
+                        kind: .warning
+                    )
+                }
+                if let message = safetyVetoMessage {
+                    MonitorFormNotice(message: message, kind: .warning)
+                }
+                if let error = powerExecutionError {
+                    MonitorFormNotice(message: executionErrorText(error), kind: .error)
+                } else if let outcome {
+                    MonitorFormNotice(message: outcome.message, kind: outcome.kind)
+                } else if let message = model.statusMessage, !message.isEmpty {
+                    MonitorFormNotice(message: message, kind: .info)
+                }
             }
         }
     }
 
     private var activeSessionSummary: some View {
-        HStack(alignment: .center, spacing: MacTheme.space3) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(MacTheme.successText)
-
-            VStack(alignment: .leading, spacing: MacTheme.space1) {
+        HStack(alignment: .center, spacing: MacTheme.space2) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(model.sessionMode.map(sessionModeTitle) ?? ContractCopy.copyPowerSessionActive.text(for: language))
-                    .font(.body.weight(.semibold))
+                    .font(.callout.weight(.medium))
                     .foregroundStyle(MacTheme.textPrimary)
                 Text(sessionRemainingText)
-                    .font(.callout)
+                    .font(.caption)
                     .foregroundStyle(MacTheme.textSecondary)
             }
-
-            Spacer(minLength: MacTheme.space3)
-
-            MonitorGlassActionButton(
-                title: ContractCopy.copyPowerSessionEnd.text(for: language),
-                symbol: "stop.fill"
-            ) {
+            Spacer(minLength: MacTheme.space2)
+            Button {
                 model.endSession()
                 outcome = ScreenPowerOutcome(
                     message: ContractCopy.copyStateSuccess.text(for: language),
                     kind: .success
                 )
+            } label: {
+                Label(ContractCopy.copyPowerSessionEnd.text(for: language), systemImage: "stop.fill")
             }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
-        .padding(MacTheme.space3)
-        .background(
-            MacTheme.successBackground,
-            in: RoundedRectangle(cornerRadius: MacTheme.compactRadius, style: .continuous)
-        )
         .accessibilityElement(children: .contain)
     }
 
     private var sessionSetup: some View {
-        VStack(alignment: .leading, spacing: MacTheme.space1) {
-            MacSettingRow(title: ContractCopy.copyPowerSessionMode.text(for: language)) {
-                Picker(
-                    ContractCopy.copyPowerSessionMode.text(for: language),
-                    selection: $sessionMode
-                ) {
-                    ForEach(PowerSessionPresentation.availableModes) { mode in
-                        Text(sessionModeTitle(mode)).tag(mode)
-                    }
+        Group {
+            Picker(
+                ContractCopy.copyPowerSessionMode.text(for: language),
+                selection: $sessionMode
+            ) {
+                ForEach(PowerSessionPresentation.availableModes) { mode in
+                    Text(sessionModeTitle(mode)).tag(mode)
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .frame(minWidth: 210, alignment: .trailing)
-                .accessibilityLabel(ContractCopy.copyPowerSessionMode.text(for: language))
             }
+            .pickerStyle(.menu)
+            .controlSize(.small)
+            .accessibilityLabel(ContractCopy.copyPowerSessionMode.text(for: language))
 
-            rowDivider()
-
-            MacSettingRow(title: ContractCopy.copyPowerSessionDuration.text(for: language)) {
-                Picker(
-                    ContractCopy.copyPowerSessionDuration.text(for: language),
-                    selection: $sessionDuration
-                ) {
-                    ForEach(PowerRuntime.SessionDuration.allCases) { duration in
-                        Text(durationTitle(duration)).tag(duration)
-                    }
+            Picker(
+                ContractCopy.copyPowerSessionDuration.text(for: language),
+                selection: $sessionDuration
+            ) {
+                ForEach(PowerRuntime.SessionDuration.allCases) { duration in
+                    Text(durationTitle(duration)).tag(duration)
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .frame(minWidth: 150, alignment: .trailing)
-                .accessibilityLabel(ContractCopy.copyPowerSessionDuration.text(for: language))
             }
+            .pickerStyle(.menu)
+            .controlSize(.small)
+            .accessibilityLabel(ContractCopy.copyPowerSessionDuration.text(for: language))
 
-            HStack(alignment: .center, spacing: MacTheme.space3) {
-                VStack(alignment: .leading, spacing: MacTheme.space1) {
-                    Text(sessionSetupStatusText)
-                        .font(.callout)
-                        .foregroundStyle(MacTheme.textSecondary)
-                    Text(ContractCopy.copyPowerSessionStartHint.text(for: language))
-                        .font(.caption)
-                        .foregroundStyle(MacTheme.textSecondary)
-                }
-                Spacer(minLength: MacTheme.space3)
-                MonitorGlassActionButton(
-                    title: ContractCopy.copyPowerSessionStart.text(for: language),
-                    symbol: "play.fill",
-                    isEnabled: canStartSession
-                ) {
+            HStack(alignment: .center, spacing: MacTheme.space2) {
+                Text(sessionSetupStatusText)
+                    .font(.caption)
+                    .foregroundStyle(MacTheme.textSecondary)
+                Spacer(minLength: MacTheme.space2)
+                Button {
                     let started = model.startSession(mode: sessionMode, duration: sessionDuration)
                     outcome = ScreenPowerOutcome(
                         message: (started ? ContractCopy.copyStateSuccess : ContractCopy.copyStateError)
                             .text(for: language),
                         kind: started ? .success : .error
                     )
+                } label: {
+                    Label(ContractCopy.copyPowerSessionStart.text(for: language), systemImage: "play.fill")
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(!canStartSession)
+                .help(ContractCopy.copyPowerSessionStartHint.text(for: language))
             }
-            .padding(.top, MacTheme.space2)
         }
     }
 
+    private var supportingReasonsView: some View {
+        VStack(alignment: .leading, spacing: MacTheme.space1) {
+            ForEach(supportingReasons) { reason in
+                HStack(alignment: .firstTextBaseline, spacing: MacTheme.space2) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(MacTheme.successText)
+                        .accessibilityHidden(true)
+                    Text(reason.title)
+                        .font(.caption)
+                        .foregroundStyle(MacTheme.textPrimary)
+                    Spacer(minLength: MacTheme.space2)
+                    if let detail = reason.detail {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(MacTheme.textSecondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
     private var advancedRulesContent: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ruleGroupTitle(ContractCopy.copyPowerSectionSafety.text(for: language))
-            MacSettingRow(
-                title: ContractCopy.copyPowerRulesBatteryFloor.text(for: language),
-                description: ContractCopy.copyPowerRulesBatteryFloorHint.text(for: language)
-            ) {
-                Stepper(
-                    value: Binding(
-                        get: { Int(model.powerConfig.batteryFloorPercent) },
-                        set: { model.setPowerBatteryFloor($0) }
-                    ),
-                    in: 5...50,
-                    step: 5
-                ) {
+        VStack(alignment: .leading, spacing: MacTheme.space2) {
+            LabeledContent(ContractCopy.copyPowerRulesBatteryFloor.text(for: language)) {
+                HStack(spacing: MacTheme.space2) {
                     Text("\(model.powerConfig.batteryFloorPercent)%")
                         .font(.callout.weight(.medium))
                         .monospacedDigit()
-                        .frame(minWidth: 42, alignment: .trailing)
+                        .frame(minWidth: 34, alignment: .trailing)
+                    Stepper(
+                        ContractCopy.copyPowerRulesBatteryFloor.text(for: language),
+                        value: Binding(
+                            get: { Int(model.powerConfig.batteryFloorPercent) },
+                            set: { model.setPowerBatteryFloor($0) }
+                        ),
+                        in: 5...50,
+                        step: 5
+                    )
+                    .labelsHidden()
+                    .accessibilityLabel(ContractCopy.copyPowerRulesBatteryFloor.text(for: language))
+                    .accessibilityValue("\(model.powerConfig.batteryFloorPercent)%")
                 }
-                .accessibilityLabel(ContractCopy.copyPowerRulesBatteryFloor.text(for: language))
             }
-            rowDivider()
-            settingToggleRow(
-                title: ContractCopy.copyPowerStatusLowPowerMode.text(for: language),
-                description: ContractCopy.copyPowerRulesLowPowerHint.text(for: language),
-                isOn: Binding(
-                    get: { model.powerConfig.yieldOnLowPowerMode },
-                    set: { model.setPowerYieldOnLowPowerMode($0) }
-                )
-            )
-            rowDivider()
-            settingToggleRow(
-                title: ContractCopy.copyPowerRulesHeatGuard.text(for: language),
-                description: ContractCopy.copyPowerRulesHeatGuardHint.text(for: language),
-                isOn: Binding(
-                    get: { model.powerConfig.heatGuardEnabled },
-                    set: { model.setPowerHeatGuard($0) }
-                )
-            )
+            .help(ContractCopy.copyPowerRulesBatteryFloorHint.text(for: language))
+
+            Toggle(isOn: Binding(
+                get: { model.powerConfig.yieldOnLowPowerMode },
+                set: { model.setPowerYieldOnLowPowerMode($0) }
+            )) {
+                Text(ContractCopy.copyPowerStatusLowPowerMode.text(for: language))
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .help(ContractCopy.copyPowerRulesLowPowerHint.text(for: language))
+
+            Toggle(isOn: Binding(
+                get: { model.powerConfig.heatGuardEnabled },
+                set: { model.setPowerHeatGuard($0) }
+            )) {
+                Text(ContractCopy.copyPowerRulesHeatGuard.text(for: language))
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .help(ContractCopy.copyPowerRulesHeatGuardHint.text(for: language))
         }
     }
 
     // MARK: - Lid closed
 
-    private var lidClosedCard: some View {
-        ScreenPowerSettingsCard {
-            HStack(alignment: .center, spacing: MacTheme.space3) {
-                sectionHeader(
-                    title: ContractCopy.copyScreenPowerLidClosedTitle.text(for: language),
-                    symbol: "laptopcomputer"
+    private var lidClosedSection: some View {
+        Section {
+            Picker(
+                ContractCopy.copyLidHoldPolicy.text(for: language),
+                selection: Binding(
+                    get: { model.closedLidPowerPolicy },
+                    set: { model.setClosedLidPowerPolicy($0) }
                 )
-                Spacer(minLength: MacTheme.space3)
-                ScreenPowerPill(
-                    label: model.closedLidPowerPolicy.keepsAwake
-                        ? ContractCopy.copyPowerRulesOn.text(for: language)
-                        : ContractCopy.copyPowerRulesOff.text(for: language),
-                    symbol: model.closedLidPowerPolicy.keepsAwake ? "checkmark.shield.fill" : "moon.fill",
-                    tint: model.closedLidPowerPolicy.keepsAwake ? MacTheme.successText : MacTheme.textSecondary
-                )
-            }
-
-            if model.helperStatus != .match || model.helperServiceState != .enabled {
-                MacAlert(
-                    message: ContractCopy.copyPowerAlertHelperMissing.text(for: language),
-                    kind: .warning,
-                    language: language
-                )
-            }
-            if !model.sleepProtectionEnabled || !model.powerConfig.enabled {
-                MacAlert(
-                    message: ContractCopy.copyPowerErrorMasterOff.text(for: language),
-                    kind: .warning,
-                    language: language
-                )
-            }
-            if let error = closedLidRuntimeError {
-                MacAlert(message: error, kind: .error, language: language)
-            }
-            if let message = ClosedLidSettingsPresentation.guardMessage(
-                for: model.decision.safetyVetoes,
-                policy: model.closedLidPowerPolicy,
-                language: language
             ) {
-                MacAlert(message: message, kind: .warning, language: language)
+                ForEach(ClosedLidPowerPolicy.allCases, id: \.self) { policy in
+                    Text(policyTitle(policy)).tag(policy)
+                }
             }
+            .pickerStyle(.menu)
+            .controlSize(.small)
+            .help(ContractCopy.copyPowerRulesLidHint.text(for: language))
+            .accessibilityLabel(ContractCopy.copyLidHoldPolicy.text(for: language))
+            .id(ScreenPowerControlTarget.lidClosed.rawValue)
 
-            MacSettingRow(
-                title: ContractCopy.copyLidHoldPolicy.text(for: language),
-                description: ContractCopy.copyPowerRulesLidHint.text(for: language)
-            ) {
+            if ClosedLidSettingsPresentation.showsTimeCap(for: model.closedLidPowerPolicy) {
                 Picker(
-                    ContractCopy.copyLidHoldPolicy.text(for: language),
+                    ContractCopy.copyMonitorDisplayTimeCap.text(for: language),
                     selection: Binding(
-                        get: { model.closedLidPowerPolicy },
-                        set: { model.setClosedLidPowerPolicy($0) }
+                        get: { Int(model.powerConfig.closedLidTimeCapMinutes) },
+                        set: { model.setPowerClosedLidTimeCapMinutes($0) }
                     )
                 ) {
-                    ForEach(ClosedLidPowerPolicy.allCases, id: \.self) { policy in
-                        Text(policyTitle(policy)).tag(policy)
+                    ForEach(ClosedLidSettingsPresentation.timeCapOptions, id: \.self) { minutes in
+                        Text(SettingsFormat.duration(seconds: Int64(minutes) * 60, language: language))
+                            .tag(minutes)
                     }
                 }
                 .pickerStyle(.menu)
-                .labelsHidden()
-                .frame(minWidth: 240, alignment: .trailing)
-                .accessibilityLabel(ContractCopy.copyLidHoldPolicy.text(for: language))
-            }
+                .controlSize(.small)
+                .help(ContractCopy.copyMonitorDisplayTimeCapHint.text(for: language))
+                .accessibilityLabel(ContractCopy.copyMonitorDisplayTimeCap.text(for: language))
 
-            if model.closedLidPowerPolicy == .battery || model.closedLidPowerPolicy == .any {
-                MacAlert(
-                    message: ContractCopy.copyLidWarning.text(for: language),
-                    kind: .warning,
-                    language: language
-                )
-            }
-
-            if ClosedLidSettingsPresentation.showsTimeCap(for: model.closedLidPowerPolicy) {
-                rowDivider()
-
-                MacSettingRow(
-                    title: ContractCopy.copyMonitorDisplayTimeCap.text(for: language),
-                    description: ContractCopy.copyMonitorDisplayTimeCapHint.text(for: language)
+                Picker(
+                    ContractCopy.copyMonitorDisplayMode.text(for: language),
+                    selection: Binding(
+                        get: { effectiveDisplayMode },
+                        set: { model.setDisplayClosedLidMode($0) }
+                    )
                 ) {
-                    Picker(
-                        ContractCopy.copyMonitorDisplayTimeCap.text(for: language),
-                        selection: Binding(
-                            get: { Int(model.powerConfig.closedLidTimeCapMinutes) },
-                            set: { model.setPowerClosedLidTimeCapMinutes($0) }
-                        )
-                    ) {
-                        ForEach(ClosedLidSettingsPresentation.timeCapOptions, id: \.self) { minutes in
-                            Text(SettingsFormat.duration(seconds: Int64(minutes) * 60, language: language))
-                                .tag(minutes)
-                        }
+                    Text(ContractCopy.copyMonitorDisplayModeOff.text(for: language))
+                        .tag(ClosedLidDisplayMode.displayOff)
+                    Text(ContractCopy.copyMonitorDisplayModeBlack.text(for: language))
+                        .tag(ClosedLidDisplayMode.blackScreenPipeline)
+                }
+                .pickerStyle(.menu)
+                .controlSize(.small)
+                .disabled(model.helperStatus != .match)
+                .accessibilityLabel(ContractCopy.copyMonitorDisplayMode.text(for: language))
+
+                Toggle(isOn: Binding(
+                    get: { model.displayConfig.pauseWhenExternalDisplayConnected },
+                    set: { model.setDisplayPauseWithExternalDisplay($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ContractCopy.copyPowerRulesExternalDisplay.text(for: language))
+                        Text(ContractCopy.copyPowerRulesExternalDisplayHint.text(for: language))
+                            .font(.caption)
+                            .foregroundStyle(MacTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .frame(minWidth: 140, alignment: .trailing)
-                    .accessibilityLabel(ContractCopy.copyMonitorDisplayTimeCap.text(for: language))
                 }
-
-                rowDivider()
-
-                MacSettingRow(title: ContractCopy.copyMonitorDisplayMode.text(for: language)) {
-                    Picker(
-                        ContractCopy.copyMonitorDisplayMode.text(for: language),
-                        selection: Binding(
-                            get: { effectiveDisplayMode },
-                            set: { model.setDisplayClosedLidMode($0) }
-                        )
-                    ) {
-                        Text(ContractCopy.copyMonitorDisplayModeOff.text(for: language))
-                            .tag(ClosedLidDisplayMode.displayOff)
-                        Text(ContractCopy.copyMonitorDisplayModeBlack.text(for: language))
-                            .tag(ClosedLidDisplayMode.blackScreenPipeline)
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .frame(minWidth: 210, alignment: .trailing)
-                    .disabled(model.helperStatus != .match)
-                    .accessibilityLabel(ContractCopy.copyMonitorDisplayMode.text(for: language))
-                }
-
-                if !model.closedLidZeroBrightnessAvailability.isAvailable {
-                    Text(ContractCopy.copyPowerRulesClosedLidZeroBrightnessUnavailable.text(for: language))
-                        .font(.caption)
-                        .foregroundStyle(MacTheme.warningText)
-                }
-
-                rowDivider()
-
-                MacSettingRow(
-                    title: ContractCopy.copyPowerRulesExternalDisplay.text(for: language),
-                    description: ContractCopy.copyPowerRulesExternalDisplayHint.text(for: language)
-                ) {
-                    MacSwitch(
-                        label: ContractCopy.copyPowerRulesExternalDisplay.text(for: language),
-                        isOn: Binding(
-                            get: { model.displayConfig.pauseWhenExternalDisplayConnected },
-                            set: { model.setDisplayPauseWithExternalDisplay($0) }
-                        ),
-                        isEnabled: model.helperStatus == .match
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(model.helperStatus != .match)
+                .help(ContractCopy.copyPowerRulesExternalDisplayHint.text(for: language))
+            }
+        } header: {
+            Text(ContractCopy.copyScreenPowerLidClosedTitle.text(for: language))
+                .accessibilityAddTraits(.isHeader)
+        } footer: {
+            VStack(alignment: .leading, spacing: MacTheme.space1) {
+                if model.helperStatus != .match || model.helperServiceState != .enabled {
+                    MonitorFormNotice(
+                        message: ContractCopy.copyPowerAlertHelperMissing.text(for: language),
+                        kind: .warning
                     )
                 }
-            }
+                if !model.sleepProtectionEnabled || !model.powerConfig.enabled {
+                    MonitorFormNotice(
+                        message: ContractCopy.copyPowerErrorMasterOff.text(for: language),
+                        kind: .warning
+                    )
+                }
+                if let error = closedLidRuntimeError {
+                    MonitorFormNotice(message: error, kind: .error)
+                }
+                if let message = ClosedLidSettingsPresentation.guardMessage(
+                    for: model.decision.safetyVetoes,
+                    policy: model.closedLidPowerPolicy,
+                    language: language
+                ) {
+                    MonitorFormNotice(message: message, kind: .warning)
+                }
+                if model.closedLidPowerPolicy == .battery || model.closedLidPowerPolicy == .any {
+                    MonitorFormNotice(
+                        message: ContractCopy.copyLidWarning.text(for: language),
+                        kind: .warning
+                    )
+                }
 
-            if effectiveDisplayMode == .blackScreenPipeline {
-                Text(ContractCopy.copyPowerRulesClosedLidZeroBrightnessHint.text(for: language))
+                Text(ContractCopy.copyLidHoldPolicyHint.text(for: language))
                     .font(.caption)
                     .foregroundStyle(MacTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
 
-            if let error = model.closedLidZeroBrightnessError, !error.isEmpty,
-               model.displayConfig.closedLidDisplayMode == .blackScreenPipeline {
-                MacAlert(
-                    message: "\(ContractCopy.copyPowerRulesClosedLidZeroBrightnessFailed.text(for: language)) \(error)",
-                    kind: .warning,
-                    language: language
-                )
+                if ClosedLidSettingsPresentation.showsTimeCap(for: model.closedLidPowerPolicy),
+                   !model.closedLidZeroBrightnessAvailability.isAvailable {
+                    MonitorFormNotice(
+                        message: ContractCopy.copyPowerRulesClosedLidZeroBrightnessUnavailable.text(for: language),
+                        kind: .warning
+                    )
+                }
+
+                if effectiveDisplayMode == .blackScreenPipeline {
+                    Text(ContractCopy.copyPowerRulesClosedLidZeroBrightnessHint.text(for: language))
+                        .font(.caption)
+                        .foregroundStyle(MacTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let error = model.closedLidZeroBrightnessError, !error.isEmpty,
+                   model.displayConfig.closedLidDisplayMode == .blackScreenPipeline {
+                    MonitorFormNotice(
+                        message: "\(ContractCopy.copyPowerRulesClosedLidZeroBrightnessFailed.text(for: language)) \(error)",
+                        kind: .warning
+                    )
+                }
             }
         }
     }
 
     // MARK: - History
 
-    private var historyCard: some View {
-        ScreenPowerSettingsCard {
+    private var historySection: some View {
+        Section {
             DisclosureGroup(isExpanded: $historyExpanded) {
-                VStack(alignment: .leading, spacing: MacTheme.space2) {
-                    Text(ContractCopy.copyPowerHistoryHint.text(for: language))
-                        .font(.caption)
-                        .foregroundStyle(MacTheme.textSecondary)
-
-                    if model.recentHistory.isEmpty {
-                        Label(
-                            ContractCopy.copyPowerHistoryNoEvents.text(for: language),
-                            systemImage: "tray"
-                        )
-                        .font(.callout)
-                        .foregroundStyle(MacTheme.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(Array(model.recentHistory.enumerated()), id: \.element.id) { index, event in
-                                historyRow(event)
-                                if index < model.recentHistory.count - 1 {
-                                    rowDivider()
-                                }
+                if model.recentHistory.isEmpty {
+                    Label(
+                        ContractCopy.copyPowerHistoryNoEvents.text(for: language),
+                        systemImage: "tray"
+                    )
+                    .font(.callout)
+                    .foregroundStyle(MacTheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 2)
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(model.recentHistory.enumerated()), id: \.element.id) { index, event in
+                            historyRow(event)
+                            if index < model.recentHistory.count - 1 {
+                                Divider().overlay(MacTheme.divider)
                             }
                         }
                     }
                 }
-                .padding(.top, MacTheme.space2)
             } label: {
-                HStack(alignment: .center, spacing: MacTheme.space3) {
-                    sectionHeader(
-                        title: ContractCopy.copyPowerSectionHistory.text(for: language),
-                        symbol: "clock.arrow.circlepath"
+                HStack(spacing: MacTheme.space2) {
+                    Label(
+                        ContractCopy.copyPowerSectionHistory.text(for: language),
+                        systemImage: "clock.arrow.circlepath"
                     )
-                    Spacer(minLength: MacTheme.space3)
+                    Spacer(minLength: MacTheme.space2)
                     Text(ContractCopy.copyPowerHistoryWindow.text(for: language))
                         .font(.caption)
                         .foregroundStyle(MacTheme.textSecondary)
                 }
-                .frame(minHeight: 44)
             }
-            .accessibilityHint(ContractCopy.copyPowerHistoryHint.text(for: language))
+        } footer: {
+            Text(ContractCopy.copyPowerHistoryHint.text(for: language))
+                .font(.caption)
+                .foregroundStyle(MacTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -697,13 +642,13 @@ struct ScreenPowerControlsContent: View {
             .font(.caption)
             .monospacedDigit()
             .foregroundStyle(MacTheme.textSecondary)
-            .frame(width: 42, alignment: .leading)
+            .frame(width: 38, alignment: .leading)
             Image(systemName: historySymbol(event.kind))
                 .font(.caption)
                 .foregroundStyle(historyColor(event.kind))
                 .frame(width: 16)
             Text(historyTitle(event.kind))
-                .font(.callout.weight(.medium))
+                .font(.callout)
                 .foregroundStyle(MacTheme.textPrimary)
             Spacer(minLength: MacTheme.space2)
             if let detail = historyDetail(event) {
@@ -713,9 +658,15 @@ struct ScreenPowerControlsContent: View {
                     .lineLimit(1)
             }
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: 24)
         .accessibilityElement(children: .combine)
     }
+
+    private static let historyTime: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
 
     // MARK: - Derived state
 
@@ -989,35 +940,6 @@ struct ScreenPowerControlsContent: View {
             model.snapshot.covioOwnsSleepDisabled?.boolValue != true
     }
 
-    private func sessionReasonRow(_ reason: ScreenPowerReason) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: MacTheme.space2) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.caption)
-                .foregroundStyle(MacTheme.successText)
-            Text(reason.title)
-                .font(.callout)
-                .foregroundStyle(MacTheme.textPrimary)
-            Spacer(minLength: MacTheme.space2)
-            if let detail = reason.detail {
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(MacTheme.textSecondary)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func settingToggleRow(
-        title: String,
-        description: String? = nil,
-        isOn: Binding<Bool>,
-        isEnabled: Bool = true
-    ) -> some View {
-        MacSettingRow(title: title, description: description) {
-            MacSwitch(label: title, isOn: isOn, isEnabled: isEnabled)
-        }
-    }
-
     private func sessionModeTitle(_ mode: PowerRuntime.SessionMode) -> String {
         switch mode {
         case .system:
@@ -1140,88 +1062,250 @@ struct ScreenPowerControlsContent: View {
         default: MacTheme.textSecondary
         }
     }
-
-    private func sectionHeader(title: String, symbol: String) -> some View {
-        Label {
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(MacTheme.textPrimary)
-        } icon: {
-            Image(systemName: symbol)
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(MacTheme.brand)
-        }
-        .accessibilityAddTraits(.isHeader)
-    }
-
-    private func ruleGroupTitle(_ title: String) -> some View {
-        Text(title)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(MacTheme.textSecondary)
-            .padding(.top, MacTheme.space2)
-            .padding(.bottom, MacTheme.space1)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private func rowDivider() -> some View {
-        Divider()
-            .overlay(MacTheme.divider)
-            .padding(.vertical, MacTheme.space1)
-    }
-
-    private static let historyTime: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter
-    }()
 }
 
-private struct ScreenPowerSettingsCard<Content: View>: View {
-    @ViewBuilder var content: Content
+private struct ChargeLimitSection: View {
+    let model: any ChargeLimitControlModel
+    let currentChargePercent: Int?
+    let language: AppLanguage
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: MacTheme.space3) {
-            content
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(MacTheme.space4)
-        .popoverContentSurface()
-        .accessibilityElement(children: .contain)
+    @State private var pendingLimit: Double
+    @State private var pendingActiveDischarge: Bool
+    @State private var busy = false
+    @State private var localError: String?
+
+    init(
+        model: any ChargeLimitControlModel,
+        currentChargePercent: Int?,
+        language: AppLanguage
+    ) {
+        self.model = model
+        self.currentChargePercent = currentChargePercent
+        self.language = language
+        _pendingLimit = State(initialValue: Double(model.chargeLimitPercent))
+        _pendingActiveDischarge = State(initialValue: model.chargeLimitActiveDischarge)
     }
-}
 
-private struct ScreenPowerMetric: View {
-    let title: String
-    let value: String
+    private var isEnabled: Bool { model.chargeLimitEnabled }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(MacTheme.textSecondary)
-            Text(value)
-                .font(.callout.weight(.medium))
-                .foregroundStyle(MacTheme.textPrimary)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+    private var status: ChargeLimitHelperStatus? { model.chargeLimitStatus }
+
+    private var controlsDisabled: Bool {
+        busy || model.helperStatus != .match || status?.phase == "unsupported"
     }
-}
 
-private struct ScreenPowerPill: View {
-    let label: String
-    let symbol: String
-    let tint: Color
+    private var statusSymbol: String {
+        guard model.helperStatus == .match else { return "exclamationmark.triangle.fill" }
+        if localError != nil { return "exclamationmark.triangle.fill" }
+        guard model.chargeLimitEnabled else { return "gearshape.fill" }
+        guard let status else { return "exclamationmark.triangle.fill" }
+        if status.bypassEngaged { return "powerplug.fill" }
+        return switch status.phase {
+        case "charging", "full": "bolt.fill"
+        case "discharging": "arrow.down.circle.fill"
+        case "stoppingDischarge": "arrow.down.circle"
+        case "holding", "sailing", "aboveLimit": "pause.circle.fill"
+        case "applying", "calibration", "systemProtection": "arrow.triangle.2.circlepath"
+        case "unplugged": "powerplug"
+        case "unsupported", "conflict", "error": "exclamationmark.triangle.fill"
+        default: "gearshape.fill"
+        }
+    }
+
+    private var statusColor: Color {
+        guard model.helperStatus == .match else { return MacTheme.warningText }
+        if localError != nil { return MacTheme.errorText }
+        guard model.chargeLimitEnabled else { return MacTheme.textSecondary }
+        guard let status else { return MacTheme.warningText }
+        if status.bypassEngaged { return MacTheme.successText }
+        return switch status.phase {
+        case "charging", "full", "holding", "sailing", "aboveLimit":
+            MacTheme.successText
+        case "discharging", "stoppingDischarge", "applying", "calibration",
+             "systemProtection", "unplugged":
+            MacTheme.warningText
+        case "unsupported", "conflict", "error":
+            MacTheme.errorText
+        default:
+            MacTheme.textSecondary
+        }
+    }
+
+    private var statusText: String {
+        guard model.helperStatus == .match else {
+            return ContractCopy.copyMonitorPowerChargeLimitHelperRequired.text(for: language)
+        }
+        if let localError { return localError }
+        guard model.chargeLimitEnabled else {
+            return ContractCopy.copyMonitorPowerChargeLimitStateSystem.text(for: language)
+        }
+        guard let status, status.enabled else {
+            return ContractCopy.copyMonitorPowerChargeLimitFailed.text(for: language)
+        }
+        if status.bypassEngaged {
+            return ContractCopy.copyMonitorPowerChargeLimitStateBypass.text(for: language)
+        }
+        return switch status.phase {
+        case "applying":
+            ContractCopy.copyMonitorPowerChargeLimitApplying.text(for: language)
+        case "discharging":
+            ContractCopy.copyMonitorPowerChargeLimitStateDischarging.text(for: language)
+        case "stoppingDischarge":
+            ContractCopy.copyMonitorPowerChargeLimitStateStoppingDischarge.text(for: language)
+        case "charging":
+            ContractCopy.copyMonitorStateCharging.text(for: language)
+        case "holding":
+            ContractCopy.copyMonitorPowerChargeLimitStateHolding.text(for: language)
+        case "sailing":
+            ContractCopy.copyMonitorPowerChargeLimitStateSailing.text(for: language)
+        case "aboveLimit":
+            ContractCopy.copyMonitorPowerChargeLimitStateAboveLimit.text(for: language)
+        case "full":
+            ContractCopy.copyMonitorStateCharged.text(for: language)
+        case "calibration":
+            ContractCopy.copyMonitorPowerChargeLimitStateCalibration.text(for: language)
+        case "systemProtection":
+            ContractCopy.copyMonitorPowerChargeLimitStateProtection.text(for: language)
+        case "conflict":
+            ContractCopy.copyMonitorPowerChargeLimitStateConflict.text(for: language)
+        case "unplugged":
+            ContractCopy.copyMonitorPowerChargeLimitStateUnplugged.text(for: language)
+        case "unsupported":
+            ContractCopy.copyMonitorPowerChargeLimitUnsupported.text(for: language)
+        case "helperMissing":
+            ContractCopy.copyMonitorPowerChargeLimitHelperRequired.text(for: language)
+        case "error":
+            ContractCopy.copyMonitorPowerChargeLimitStateError.text(for: language)
+        default:
+            ContractCopy.copyMonitorPowerChargeLimitStateSystem.text(for: language)
+        }
+    }
+
+    private var resumeText: String {
+        let limit = status?.userLimitPercent ?? Int(model.chargeLimitPercent)
+        let resume = ChargeLimitPolicy.shared.resumeThreshold(upperLimitPercent: Int32(limit))
+        return "\(resume)%"
+    }
 
     var body: some View {
-        Label(label, systemImage: symbol)
-            .font(.caption.weight(.medium))
-            .foregroundStyle(tint)
-            .padding(.horizontal, MacTheme.space2)
-            .padding(.vertical, MacTheme.space1)
-            .background(tint.opacity(0.12), in: Capsule())
+        Section {
+            Label {
+                Text(statusText)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: statusSymbol)
+            }
+            .font(.callout)
+            .foregroundStyle(statusColor)
             .accessibilityElement(children: .combine)
+
+            LabeledContent(ContractCopy.copyMonitorPowerChargeLimitCurrentCharge.text(for: language)) {
+                Text(currentChargePercent.map { "\($0)%" } ?? "—")
+                    .monospacedDigit()
+            }
+            LabeledContent(ContractCopy.copyMonitorPowerChargeLimitCurrentTarget.text(for: language)) {
+                Text(MonitorPowerFormat.percent(status?.targetPercent.map(Double.init)))
+                    .monospacedDigit()
+            }
+            LabeledContent(ContractCopy.copyMonitorPowerChargeLimitResumeAt.text(for: language)) {
+                Text(resumeText)
+                    .monospacedDigit()
+            }
+
+            VStack(alignment: .leading, spacing: MacTheme.space1) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(ContractCopy.copyMonitorPowerChargeLimitTitle.text(for: language))
+                    Spacer(minLength: MacTheme.space2)
+                    Text("\(Int(pendingLimit))%")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(MacTheme.textPrimary)
+                        .monospacedDigit()
+                }
+                Slider(value: $pendingLimit, in: 40...100, step: 5)
+                    .disabled(controlsDisabled)
+                    .accessibilityLabel(ContractCopy.copyMonitorPowerChargeLimitTitle.text(for: language))
+                    .accessibilityValue("\(Int(pendingLimit))%")
+            }
+
+            Toggle(isOn: $pendingActiveDischarge) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ContractCopy.copyMonitorPowerChargeLimitActiveDischarge.text(for: language))
+                    if pendingActiveDischarge {
+                        Text(ContractCopy.copyMonitorPowerChargeLimitActiveDischargeWarning.text(for: language))
+                            .font(.caption)
+                            .foregroundStyle(MacTheme.warningText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .disabled(
+                controlsDisabled ||
+                    pendingLimit >= 100 ||
+                    status?.activeDischargeSupported == false
+            )
+
+            HStack(spacing: MacTheme.space2) {
+                Spacer(minLength: 0)
+                if isEnabled || status?.enabled == true {
+                    Button(ContractCopy.copyMonitorPowerChargeLimitRestore.text(for: language)) {
+                        restore()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(busy || model.helperStatus != .match)
+                }
+                Button(isEnabled
+                    ? ContractCopy.copyMonitorPowerChargeLimitApply.text(for: language)
+                    : ContractCopy.copyMonitorPowerChargeLimitEnable.text(for: language)
+                ) {
+                    apply()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(controlsDisabled)
+            }
+        } header: {
+            Text(ContractCopy.copyMonitorPowerChargeLimitTitle.text(for: language))
+                .accessibilityAddTraits(.isHeader)
+        }
+        .task {
+            while !Task.isCancelled {
+                model.refreshChargeLimitStatusInBackground()
+                do {
+                    try await Task.sleep(for: .seconds(5))
+                } catch {
+                    break
+                }
+            }
+        }
+        .onChange(of: model.chargeLimitPercent) { _, value in
+            pendingLimit = Double(value)
+        }
+        .onChange(of: model.chargeLimitActiveDischarge) { _, value in
+            pendingActiveDischarge = value
+        }
+        .onChange(of: model.helperStatus) { _, _ in
+            model.refreshChargeLimitStatusInBackground()
+        }
+    }
+
+    private func apply() {
+        busy = true
+        let success = model.applyChargeLimit(
+            Int(pendingLimit),
+            activeDischarge: pendingActiveDischarge
+        )
+        busy = false
+        localError = success ? nil : ContractCopy.copyMonitorPowerChargeLimitFailed.text(for: language)
+    }
+
+    private func restore() {
+        busy = true
+        let success = model.restoreChargeLimit()
+        busy = false
+        localError = success ? nil : ContractCopy.copyMonitorPowerChargeLimitFailed.text(for: language)
     }
 }
 

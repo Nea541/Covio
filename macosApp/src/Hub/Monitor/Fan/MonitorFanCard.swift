@@ -98,9 +98,9 @@ struct MonitorFanCard: View {
             MonitorFanPopover(
                 reading: reading,
                 language: language,
-                model: model
+                model: model,
+                onClose: { setPopoverPresented(false) }
             )
-            .frame(width: 420, alignment: .topLeading)
             .onAppear {
                 popoverCoordinator?.setPresented(true, id: popoverID)
             }
@@ -275,18 +275,14 @@ struct MonitorFanPopover: View {
     let reading: MonitorFanReading
     let language: AppLanguage
     @ObservedObject var model: MonitorFanControlModel
-    var scrollsContent = true
     var rendersForSnapshot = false
     var sensorsInitiallyExpanded = false
     var advancedInitiallyExpanded = false
+    var panelHeightOverride: CGFloat? = nil
+    var onClose: () -> Void = {}
 
-    @State private var sensorsExpanded = false
     @State private var sensorQuery = ""
     @State private var advancedExpanded = false
-    @State private var hoveredPreset: MonitorFanPreset?
-    @Namespace private var strategyGlassNamespace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.monitorFanForceOpaqueSurface) private var forceOpaqueSurface
 
     private var sourceTemperatures: [MonitorFanTemperatureSource: Double] {
         var values = model.configuration.temperatureSourceReadings(in: reading)
@@ -297,7 +293,7 @@ struct MonitorFanPopover: View {
     }
 
     private var controlTemperature: Double? {
-        return model.configuration.controlTemperature(in: reading)
+        model.configuration.controlTemperature(in: reading)
     }
 
     private var helperReady: Bool {
@@ -308,41 +304,78 @@ struct MonitorFanPopover: View {
         model.helperStatus?.active == true || model.configuration.enabled
     }
 
-    private var preferredHeight: CGFloat {
-        if model.configuration.mode == .automatic {
-            return 300
+    private var controlStatus: FanCardControlStatus {
+        if model.busy || model.availability == .checking {
+            return .applying
         }
-        if advancedExpanded {
-            return 760
+        if model.helperStatus?.active == true || model.configuration.enabled {
+            return .owned
         }
-        if model.configuration.mode == .manual {
-            return 560
+        return .systemControl
+    }
+
+    private var helperNoticeMessage: String? {
+        guard !helperReady else { return nil }
+        if model.availability == .missing || model.availability == .outdated {
+            return ContractCopy.copyMonitorFanHelperRequired.text(for: language)
         }
-        return 600
+        return ContractCopy.copyMonitorFanHelperUnavailable.text(for: language)
+    }
+
+    private var controlSummaryText: String {
+        MonitorFanControlCopy.summary(
+            configuration: model.configuration,
+            reading: reading,
+            language: language
+        )
+    }
+
+    private var panelHeight: CGFloat {
+        if let panelHeightOverride {
+            return MonitorPopoverMetrics.height(override: panelHeightOverride)
+        }
+        let preferred: CGFloat
+        if model.configuration.selectedPreset == .system {
+            preferred = 420
+        } else if advancedExpanded {
+            preferred = 660
+        } else if model.configuration.selectedPreset == .manual {
+            preferred = 560
+        } else {
+            preferred = 620
+        }
+        return MonitorPopoverMetrics.height(override: preferred)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            Divider().padding(.vertical, 12)
-            if scrollsContent {
-                ScrollView(.vertical, showsIndicators: false) {
-                    detailContent
+        VStack(spacing: 0) {
+            MonitorPopoverHeader(
+                systemImage: "fanblades.fill",
+                title: ContractCopy.copyMonitorFanDetails.text(for: language),
+                subtitle: controlSummaryText,
+                tint: MonitorFanPresetStyle.accent,
+                closeLabel: ContractCopy.copyMonitorReportClose.text(for: language),
+                onClose: onClose
+            )
+            Form {
+                readingsSection
+                strategySection
+                if model.configuration.selectedPreset.isCurvePreset {
+                    curveSection
+                    advancedSection
+                } else if model.configuration.selectedPreset == .manual {
+                    manualSection
                 }
-                .defaultScrollAnchor(sensorsInitiallyExpanded ? .bottom : .top)
-            } else {
-                detailContent
             }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .scrollIndicators(.automatic)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(16)
-        .frame(width: 420, height: preferredHeight, alignment: .topLeading)
+        .frame(width: MonitorPopoverMetrics.width, height: panelHeight)
         .tint(MonitorFanPresetStyle.accent)
-        .animation(reduceMotion ? nil : .easeOut(duration: HubMotion.tabSwitch), value: hoveredPreset)
         .onAppear {
-            if sensorsInitiallyExpanded {
-                sensorsExpanded = true
-            }
-            if advancedInitiallyExpanded {
+            if sensorsInitiallyExpanded || advancedInitiallyExpanded {
                 advancedExpanded = true
             }
             model.migrateLegacyPresetIfNeeded(reading: reading)
@@ -360,66 +393,49 @@ struct MonitorFanPopover: View {
         }
     }
 
-    @ViewBuilder
-    private var detailContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !helperReady {
-                helperCallout
-            }
-            if model.configuration.selectedPreset == .system {
-                systemControlCallout
-            }
-            controls
-        }
-        .padding(.bottom, 4)
-    }
+    // MARK: - Readings
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var readingsSection: some View {
+        Section {
             ForEach(reading.units) { fan in
-                fanHeaderRow(fan)
+                fanReadingRow(fan)
+            }
+            LabeledContent(ContractCopy.copyMonitorFanControlTemperature.text(for: language)) {
+                Text(MonitorFanFormat.temperature(controlTemperature))
+                    .monospacedDigit()
+            }
+        } footer: {
+            if let helperNoticeMessage {
+                MonitorFormNotice(message: helperNoticeMessage, kind: .warning)
             }
         }
     }
 
-    private func fanHeaderRow(_ fan: MonitorFanReading.Unit) -> some View {
+    private func fanReadingRow(_ fan: MonitorFanReading.Unit) -> some View {
         let fraction = fan.usageFraction
-        let percent = fraction.map { MonitorFormat.percent($0) } ?? "—"
+        let percent = fraction.map(MonitorFormat.percent) ?? "—"
+        let target = displayedTargetRPM(for: fan)
         return VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(fanDisplayName(fan))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(MacTheme.textPrimary)
-                Spacer(minLength: 0)
+            LabeledContent(fanDisplayName(fan)) {
                 Text("\(percent) · \(MonitorFanFormat.rpm(fan.rpm))")
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(MacTheme.textSecondary)
                     .monospacedDigit()
             }
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(MacTheme.textSecondary.opacity(0.16))
-                        .glassEffect(forceOpaqueSurface ? .identity : .clear, in: .capsule)
-                    Capsule()
-                        .fill(MonitorFanPresetStyle.accent.opacity(0.92))
-                        .frame(width: geometry.size.width * min(1, max(0, fraction ?? 0)))
-                        .glassEffect(
-                            forceOpaqueSurface
-                                ? .identity
-                                : .regular.tint(MonitorFanPresetStyle.accent.opacity(0.72)),
-                            in: .capsule
-                        )
-                }
-            }
-            .frame(height: 6)
+            ProgressView(value: min(1, max(0, fraction ?? 0)), total: 1)
+                .progressViewStyle(.linear)
+                .tint(MonitorFanPresetStyle.accent)
+                .accessibilityHidden(true)
+            Text("\(ContractCopy.copyMonitorFanTarget.text(for: language)) \(MonitorFanFormat.targetRPM(target))")
+                .font(.caption2)
+                .foregroundStyle(MacTheme.textSecondary)
+                .monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(fanDisplayName(fan))
         .accessibilityValue(
             "\(percent), \(MonitorFanFormat.rpm(fan.rpm)), "
-            + "\(ContractCopy.copyMonitorFanTarget.text(for: language)) "
-            + MonitorFanFormat.targetRPM(displayedTargetRPM(for: fan))
+                + "\(ContractCopy.copyMonitorFanTarget.text(for: language)) "
+                + MonitorFanFormat.targetRPM(target)
         )
     }
 
@@ -473,226 +489,74 @@ struct MonitorFanPopover: View {
         }
     }
 
-    private var takeoverBanner: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 7) {
-                Image(systemName: "exclamationmark.shield.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(MacTheme.warningText)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(ContractCopy.copyMonitorFanTakeoverTitle.text(for: language))
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(MacTheme.textPrimary)
-                    Text(ContractCopy.copyMonitorFanTakeoverBody.text(for: language))
-                        .font(.system(size: 9, weight: .medium))
+    // MARK: - Strategy
+
+    private var strategySection: some View {
+        Section {
+            Picker(ContractCopy.copyMonitorFanStrategy.text(for: language), selection: strategyBinding) {
+                ForEach(visiblePresets, id: \.rawValue) { preset in
+                    Text(presetTitle(preset)).tag(preset)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(model.busy)
+            .accessibilityLabel(ContractCopy.copyMonitorFanStrategy.text(for: language))
+
+            HStack(spacing: MacTheme.space2) {
+                Label(controlStatus.copy.text(for: language), systemImage: controlStatus.symbolName)
+                    .font(.callout)
+                    .foregroundStyle(controlStatus.color)
+                    .accessibilityElement(children: .combine)
+
+                Spacer(minLength: MacTheme.space2)
+
+                if isControllingFans {
+                    Button {
+                        model.restore()
+                    } label: {
+                        Label(
+                            ContractCopy.copyMonitorFanReturnToMacos.text(for: language),
+                            systemImage: "arrow.uturn.backward"
+                        )
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(model.busy)
+                    .help(ContractCopy.copyMonitorFanTakeoverBody.text(for: language))
+                }
+            }
+        } header: {
+            Text(ContractCopy.copyMonitorFanStrategy.text(for: language))
+                .accessibilityAddTraits(.isHeader)
+        } footer: {
+            VStack(alignment: .leading, spacing: MacTheme.space1) {
+                if model.configuration.selectedPreset == .system {
+                    Text(ContractCopy.copyMonitorFanSystemControlBody.text(for: language))
+                        .font(.caption)
                         .foregroundStyle(MacTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let message = model.visibleErrorMessage {
-                        Text(message)
-                            .font(.system(size: 9, weight: .medium))
-                            .foregroundStyle(MacTheme.errorText)
-                            .textSelection(.enabled)
-                    }
+                } else if isControllingFans {
+                    MonitorFormNotice(
+                        message: ContractCopy.copyMonitorFanWarning.text(for: language),
+                        kind: .warning
+                    )
+                }
+                if let message = model.visibleErrorMessage,
+                   !model.configuration.selectedPreset.isCurvePreset {
+                    MonitorFormNotice(message: message, kind: .error)
                 }
             }
-
-            Button {
-                model.restore()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.uturn.backward.circle.fill")
-                    Text(ContractCopy.copyMonitorFanRestoreSystem.text(for: language))
-                    Spacer(minLength: 0)
-                }
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(MonitorCardKind.fan.accent)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity)
-                .background(
-                    MonitorCardKind.fan.accent.opacity(0.15),
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(MonitorCardKind.fan.accent.opacity(0.55), lineWidth: 1)
-                }
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity)
-            .disabled(model.busy)
-            .accessibilityHint(ContractCopy.copyMonitorFanTakeoverBody.text(for: language))
         }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .popoverContentSurface(
-            cornerRadius: 9,
-            tint: MacTheme.warningText.opacity(0.10)
+    }
+
+    private var strategyBinding: Binding<MonitorFanPreset> {
+        Binding(
+            get: { visibleSelection },
+            set: { preset in
+                model.selectPreset(preset, reading: reading)
+            }
         )
-    }
-
-    private var helperCallout: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label {
-                Text(
-                    model.availability == .missing || model.availability == .outdated
-                        ? ContractCopy.copyMonitorFanHelperRequired.text(for: language)
-                        : ContractCopy.copyMonitorFanHelperUnavailable.text(for: language)
-                )
-            } icon: {
-                Image(systemName: "shield.lefthalf.filled")
-            }
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(MacTheme.textSecondary)
-
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .monitorFanGlassPanel(
-            cornerRadius: 14,
-            tint: MacTheme.warningText.opacity(0.12)
-        )
-    }
-
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            strategyHeader
-            strategyControl
-
-            if model.configuration.selectedPreset.isCurvePreset {
-                Text(ContractCopy.copyMonitorFanCurveSummary.text(for: language))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(MacTheme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                curveEditor
-
-                if let message = model.visibleErrorMessage {
-                    Text(message)
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(MacTheme.errorText)
-                        .textSelection(.enabled)
-                }
-
-                DisclosureGroup(isExpanded: $advancedExpanded) {
-                    sensorSection
-                        .padding(.top, 8)
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(ContractCopy.copyMonitorFanAdvanced.text(for: language))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(MacTheme.textPrimary)
-                        Spacer(minLength: 0)
-                        Text(presetTitle(model.configuration.selectedPreset))
-                            .font(.system(size: 9, weight: .medium))
-                            .foregroundStyle(MacTheme.textSecondary)
-                    }
-                    .frame(minHeight: 24)
-                }
-                .tint(MonitorFanPresetStyle.accent)
-            } else if model.configuration.selectedPreset == .manual {
-                manualControls
-            }
-        }
-        .padding(12)
-        .monitorFanGlassPanel(cornerRadius: 18)
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(MacTheme.divider.opacity(0.36), lineWidth: 0.75)
-                .allowsHitTesting(false)
-        }
-    }
-
-    private var strategyHeader: some View {
-        HStack(spacing: 8) {
-            Text(ContractCopy.copyMonitorFanStrategy.text(for: language))
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(MacTheme.textPrimary)
-            Spacer(minLength: 0)
-            if isControllingFans {
-                Button {
-                    model.restore()
-                } label: {
-                    Label(
-                        ContractCopy.copyMonitorFanReturnToMacos.text(for: language),
-                        systemImage: "arrow.uturn.backward"
-                    )
-                    .font(.system(size: 9, weight: .semibold))
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: 26)
-                }
-                .modifier(MonitorFanGlassButtonStyleModifier(forceOpaque: forceOpaqueSurface))
-                .tint(MonitorFanPresetStyle.accent)
-                .disabled(model.busy)
-            } else {
-                Text(ContractCopy.copyMonitorFanSystemControl.text(for: language))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(MacTheme.textSecondary)
-            }
-        }
-    }
-
-    private var strategyControl: some View {
-        GlassEffectContainer(spacing: 5) {
-            HStack(spacing: 2) {
-                ForEach(visiblePresets, id: \.rawValue) { preset in
-                    let selected = visibleSelection == preset
-                    Button {
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: HubMotion.tabSwitch)) {
-                            model.selectPreset(preset, reading: reading)
-                        }
-                    } label: {
-                        Text(presetTitle(preset))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(
-                                selected && forceOpaqueSurface ? Color.white : MacTheme.textPrimary
-                            )
-                            .frame(maxWidth: .infinity, minHeight: 30)
-                            .background(
-                                forceOpaqueSurface && selected
-                                    ? MonitorFanPresetStyle.accent
-                                    : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            )
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(
-                        forceOpaqueSurface ? .identity : strategyGlass(for: preset),
-                        in: .rect(cornerRadius: 9)
-                    )
-                    .glassEffectID(
-                        selected && !forceOpaqueSurface ? "fan-strategy-selection" : nil,
-                        in: strategyGlassNamespace
-                    )
-                    .glassEffectTransition(.matchedGeometry)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                    .disabled(model.busy)
-                    .onHover { inside in
-                        hoveredPreset = inside ? preset : nil
-                    }
-                }
-            }
-            .padding(4)
-            .background(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(MacTheme.textSecondary.opacity(0.075))
-            )
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: HubMotion.tabSwitch), value: visibleSelection)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(ContractCopy.copyMonitorFanStrategy.text(for: language))
-    }
-
-    private func strategyGlass(for preset: MonitorFanPreset) -> Glass {
-        if preset == visibleSelection {
-            return .regular.tint(MonitorFanPresetStyle.accent).interactive()
-        }
-        if hoveredPreset == preset {
-            return .clear.interactive()
-        }
-        return .identity
     }
 
     private var visibleSelection: MonitorFanPreset {
@@ -725,187 +589,55 @@ struct MonitorFanPopover: View {
         }
     }
 
-    private var curveEditor: some View {
-        MonitorFanCurveEditor(
-            reading: reading,
-            preset: model.configuration.selectedPreset,
-            points: model.configuration.activePresetPoints,
-            controlTemperature: controlTemperature,
-            language: language,
-            interactive: !rendersForSnapshot,
-            busy: model.busy,
-            isCustomized: model.configuration.isPresetCustomized(),
-            onCommit: { points in
-                model.setPresetPoints(
-                    points,
-                    reading: reading,
-                    applyImmediately: true
-                )
-            },
-            onReset: {
-                model.resetPreset(reading: reading)
-            }
-        )
-    }
+    // MARK: - Curve
 
-    private var controlSummaryText: String {
-        MonitorFanControlCopy.summary(
-            configuration: model.configuration,
-            reading: reading,
-            language: language
-        )
-    }
-
-    private var manualControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Text(ContractCopy.copyMonitorFanManualRpm.text(for: language))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(MacTheme.textPrimary)
-                Spacer(minLength: 0)
-                compactActionButton(
-                    ContractCopy.copyMonitorFanFullSpeedAll,
-                    systemImage: "forward.fill"
-                ) {
-                    model.boostAllFans(reading: reading)
+    private var curveSection: some View {
+        Section {
+            MonitorFanCurveEditor(
+                reading: reading,
+                preset: model.configuration.selectedPreset,
+                points: model.configuration.activePresetPoints,
+                controlTemperature: controlTemperature,
+                language: language,
+                interactive: !rendersForSnapshot,
+                busy: model.busy,
+                isCustomized: model.configuration.isPresetCustomized(),
+                onCommit: { points in
+                    model.setPresetPoints(
+                        points,
+                        reading: reading,
+                        applyImmediately: true
+                    )
+                },
+                onReset: {
+                    model.resetPreset(reading: reading)
                 }
-                compactActionButton(
-                    ContractCopy.copyMonitorFanRestoreAutoCurve,
-                    systemImage: "arrow.uturn.backward"
-                ) {
-                    model.restoreAutoCurve(reading: reading)
-                }
-            }
-            if reading.units.count > 1 {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(ContractCopy.copyMonitorFanSyncFans.text(for: language))
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(MacTheme.textPrimary)
-                        Text(ContractCopy.copyMonitorFanSyncHint.text(for: language))
-                            .font(.system(size: 8))
-                            .foregroundStyle(MacTheme.textSecondary)
-                    }
-                    Spacer(minLength: 0)
-                    if rendersForSnapshot {
-                        MonitorFanSnapshotSwitch(
-                            isOn: model.configuration.syncFans,
-                            label: ContractCopy.copyMonitorFanSyncFans.text(for: language)
-                        )
-                    } else {
-                        Toggle("", isOn: Binding(
-                            get: { model.configuration.syncFans },
-                            set: { model.setSyncFans($0) }
-                        ))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .disabled(model.busy)
-                    }
-                }
-            }
-            ForEach(reading.units) { fan in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(String(
-                            format: ContractCopy.copyMonitorFanUnit.text(for: language),
-                            fan.index + 1
-                        ))
-                        .font(.system(size: 10, weight: .medium))
-                        Spacer(minLength: 0)
-                        Text(MonitorFanFormat.rpm(
-                            model.manualMode(for: fan.index) == .manual
-                                ? model.configuration.manualRPM[String(fan.index)]
-                                : fan.rpm
-                        ))
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                        compactActionButton(
-                            ContractCopy.copyMonitorFanFullSpeed,
-                            systemImage: "forward.fill"
-                        ) {
-                            model.boostFan(fan.index, reading: reading)
-                        }
-                        .accessibilityLabel(String(
-                            format: ContractCopy.copyMonitorFanFullSpeedUnit.text(for: language),
-                            fan.index + 1
-                        ))
-                    }
-                    Picker("", selection: Binding(
-                        get: { model.manualMode(for: fan.index) },
-                        set: { model.setManualMode($0, fanIndex: fan.index, reading: reading) }
-                    )) {
-                        Text(ContractCopy.copyMonitorFanAutomatic.text(for: language))
-                            .tag(MonitorFanMode.automatic)
-                        Text(ContractCopy.copyMonitorFanManual.text(for: language))
-                            .tag(MonitorFanMode.manual)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(maxWidth: 150)
-                    .disabled(model.busy)
-
-                    if model.manualMode(for: fan.index) == .manual {
-                        if rendersForSnapshot {
-                            MonitorFanSnapshotSlider(
-                                value: model.configuration.manualRPM[String(fan.index)] ?? fan.minimumRPM,
-                                range: fan.minimumRPM...max(fan.minimumRPM + 1, fan.maximumRPM)
-                            )
-                        } else {
-                            Slider(
-                                value: Binding(
-                                    get: {
-                                        model.configuration.manualRPM[String(fan.index)] ?? fan.minimumRPM
-                                    },
-                                    set: {
-                                        model.setManualRPM(
-                                            $0,
-                                            fanIndex: fan.index,
-                                            reading: reading
-                                        )
-                                    }
-                                ),
-                                in: fan.minimumRPM...max(fan.minimumRPM + 1, fan.maximumRPM),
-                                step: 50
-                            )
-                            .disabled(model.busy)
-                        }
-                    }
+            )
+        } header: {
+            Text(ContractCopy.copyMonitorFanCurve.text(for: language))
+                .accessibilityAddTraits(.isHeader)
+        } footer: {
+            VStack(alignment: .leading, spacing: MacTheme.space1) {
+                Text(ContractCopy.copyMonitorFanCurveSummary.text(for: language))
+                    .font(.caption)
+                    .foregroundStyle(MacTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let message = model.visibleErrorMessage {
+                    MonitorFormNotice(message: message, kind: .error)
+                        .textSelection(.enabled)
                 }
             }
         }
     }
 
-    @ViewBuilder
-    private func compactActionButton(
-        _ title: LocalizedCopy,
-        systemImage: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Group {
-            if rendersForSnapshot {
-                Button(action: action) {
-                    Label(title.text(for: language), systemImage: systemImage)
-                        .font(.system(size: 9, weight: .medium))
+    private var advancedSection: some View {
+        Section {
+            DisclosureGroup(isExpanded: $advancedExpanded) {
+                VStack(alignment: .leading, spacing: MacTheme.space2) {
+                    Text(ContractCopy.copyMonitorFanControlSensors.text(for: language))
+                        .font(.callout.weight(.medium))
                         .foregroundStyle(MacTheme.textPrimary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(MacTheme.textSecondary.opacity(0.12), in: Capsule())
-                }
-                .buttonStyle(.plain)
-            } else {
-                Button(title.text(for: language), systemImage: systemImage, action: action)
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
-            }
-        }
-        .disabled(model.busy)
-    }
 
-    private var sensorSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            DisclosureGroup(isExpanded: $sensorsExpanded) {
-                VStack(alignment: .leading, spacing: 5) {
                     TextField(
                         ContractCopy.copyMonitorFanSensorFilter.text(for: language),
                         text: $sensorQuery
@@ -914,50 +646,54 @@ struct MonitorFanPopover: View {
                     .controlSize(.small)
                     .accessibilityLabel(ContractCopy.copyMonitorFanSensorFilter.text(for: language))
 
-                    ScrollView(.vertical, showsIndicators: true) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            ForEach(filteredTemperatures) { sensor in
-                                Toggle(isOn: Binding(
-                                    get: { model.configuration.selectedSensorKeys.contains(sensor.key) },
-                                    set: { model.setSensor(sensor.key, enabled: $0, reading: reading) }
-                                )) {
-                                    HStack(spacing: 6) {
-                                        Text(SMCTemperatureName.displayName(
-                                            for: sensor.key,
-                                            language: language
-                                        ))
-                                        Text(sensor.key)
-                                            .foregroundStyle(MacTheme.textSecondary)
-                                        Spacer(minLength: 0)
-                                        Text(MonitorFanFormat.temperature(sensor.celsius))
-                                            .monospacedDigit()
-                                    }
-                                    .font(.system(size: 9, weight: .medium))
-                                }
-                                .toggleStyle(.checkbox)
-                                .frame(minHeight: 22)
-                            }
-                            if filteredTemperatures.isEmpty {
-                                Text(ContractCopy.copyMonitorFanSensorFilterEmpty.text(for: language))
-                                    .font(.system(size: 9, weight: .medium))
-                                    .foregroundStyle(MacTheme.textSecondary)
-                            }
-                        }
-                        .padding(.top, 2)
-                    }
-                    .frame(maxHeight: 150)
-
-                    Text(ContractCopy.copyMonitorFanSensorLibraryHint.text(for: language))
-                        .font(.system(size: 8, weight: .medium))
+                    if filteredTemperatures.isEmpty {
+                        Label(
+                            ContractCopy.copyMonitorFanSensorFilterEmpty.text(for: language),
+                            systemImage: "magnifyingglass"
+                        )
+                        .font(.caption)
                         .foregroundStyle(MacTheme.textSecondary)
+                    } else {
+                        ForEach(filteredTemperatures) { sensor in
+                            Toggle(isOn: Binding(
+                                get: { model.configuration.selectedSensorKeys.contains(sensor.key) },
+                                set: { model.setSensor(sensor.key, enabled: $0, reading: reading) }
+                            )) {
+                                HStack(spacing: MacTheme.space2) {
+                                    Text(SMCTemperatureName.displayName(
+                                        for: sensor.key,
+                                        language: language
+                                    ))
+                                    Text(sensor.key)
+                                        .foregroundStyle(MacTheme.textSecondary)
+                                    Spacer(minLength: MacTheme.space2)
+                                    Text(MonitorFanFormat.temperature(sensor.celsius))
+                                        .monospacedDigit()
+                                        .foregroundStyle(MacTheme.textSecondary)
+                                }
+                                .font(.callout)
+                            }
+                            .toggleStyle(.checkbox)
+                            .disabled(model.busy)
+                        }
+                    }
                 }
+                .padding(.vertical, MacTheme.space1)
             } label: {
-                Text(ContractCopy.copyMonitorFanControlSensors.text(for: language))
-                    .font(.system(size: 11, weight: .semibold))
+                Label(
+                    ContractCopy.copyMonitorFanAdvanced.text(for: language),
+                    systemImage: "slider.horizontal.3"
+                )
+                .font(.callout)
+            }
+        } footer: {
+            if advancedExpanded {
+                Text(ContractCopy.copyMonitorFanSensorLibraryHint.text(for: language))
+                    .font(.caption)
+                    .foregroundStyle(MacTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(10)
-        .popoverContentSurface()
     }
 
     private var filteredTemperatures: [MonitorFanReading.Temperature] {
@@ -966,81 +702,140 @@ struct MonitorFanPopover: View {
         }
     }
 
-    private var systemControlCallout: some View {
-        HStack(alignment: .top, spacing: 7) {
-            Image(systemName: "fanblades.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(MonitorFanPresetStyle.accent)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(ContractCopy.copyMonitorFanSystemControlTitle.text(for: language))
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(MacTheme.textPrimary)
-                Text(ContractCopy.copyMonitorFanSystemControlBody.text(for: language))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(MacTheme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let message = model.visibleErrorMessage {
-                    Text(message)
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(MacTheme.errorText)
-                        .textSelection(.enabled)
+    // MARK: - Manual
+
+    private var manualSection: some View {
+        Section {
+            if reading.units.count > 1 {
+                Toggle(isOn: Binding(
+                    get: { model.configuration.syncFans },
+                    set: { model.setSyncFans($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ContractCopy.copyMonitorFanSyncFans.text(for: language))
+                        Text(ContractCopy.copyMonitorFanSyncHint.text(for: language))
+                            .font(.caption)
+                            .foregroundStyle(MacTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(model.busy)
+            }
+
+            HStack(spacing: MacTheme.space2) {
+                Button {
+                    model.boostAllFans(reading: reading)
+                } label: {
+                    Label(
+                        ContractCopy.copyMonitorFanFullSpeedAll.text(for: language),
+                        systemImage: "forward.fill"
+                    )
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(model.busy)
+
+                Button {
+                    model.restoreAutoCurve(reading: reading)
+                } label: {
+                    Label(
+                        ContractCopy.copyMonitorFanRestoreAutoCurve.text(for: language),
+                        systemImage: "arrow.uturn.backward"
+                    )
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(model.busy)
+
+                Spacer(minLength: 0)
+            }
+
+            ForEach(Array(reading.units.enumerated()), id: \.element.id) { offset, fan in
+                if offset > 0 {
+                    Divider()
+                }
+                manualFanRows(fan)
+            }
+        } header: {
+            Text(ContractCopy.copyMonitorFanManualRpm.text(for: language))
+                .accessibilityAddTraits(.isHeader)
+        } footer: {
+            if let message = model.visibleErrorMessage {
+                MonitorFormNotice(message: message, kind: .error)
+                    .textSelection(.enabled)
+            }
+        }
+    }
+
+    private func manualFanRows(_ fan: MonitorFanReading.Unit) -> some View {
+        let mode = model.manualMode(for: fan.index)
+        let value = model.configuration.manualRPM[String(fan.index)] ?? fan.minimumRPM
+        let range = fan.minimumRPM...max(fan.minimumRPM + 1, fan.maximumRPM)
+        let fanName = String(
+            format: ContractCopy.copyMonitorFanUnit.text(for: language),
+            fan.index + 1
+        )
+        return VStack(alignment: .leading, spacing: MacTheme.space2) {
+            LabeledContent(fanName) {
+                HStack(spacing: MacTheme.space2) {
+                    Text(MonitorFanFormat.rpm(mode == .manual ? value : fan.rpm))
+                        .foregroundStyle(MacTheme.textSecondary)
+                        .monospacedDigit()
+                    Button {
+                        model.boostFan(fan.index, reading: reading)
+                    } label: {
+                        Image(systemName: "forward.fill")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(model.busy)
+                    .help(ContractCopy.copyMonitorFanFullSpeed.text(for: language))
+                    .accessibilityLabel(String(
+                        format: ContractCopy.copyMonitorFanFullSpeedUnit.text(for: language),
+                        fan.index + 1
+                    ))
+                }
+            }
+
+            Picker(fanName, selection: Binding(
+                get: { model.manualMode(for: fan.index) },
+                set: { model.setManualMode($0, fanIndex: fan.index, reading: reading) }
+            )) {
+                Text(ContractCopy.copyMonitorFanAutomatic.text(for: language))
+                    .tag(MonitorFanMode.automatic)
+                Text(ContractCopy.copyMonitorFanManual.text(for: language))
+                    .tag(MonitorFanMode.manual)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(model.busy)
+            .accessibilityLabel(fanName)
+
+            if mode == .manual {
+                HStack(spacing: MacTheme.space2) {
+                    Slider(
+                        value: Binding(
+                            get: { model.configuration.manualRPM[String(fan.index)] ?? fan.minimumRPM },
+                            set: { model.setManualRPM($0, fanIndex: fan.index, reading: reading) }
+                        ),
+                        in: range,
+                        step: 50
+                    )
+                    .disabled(model.busy)
+                    .accessibilityLabel(
+                        "\(fanName) \(ContractCopy.copyMonitorFanManualRpm.text(for: language))"
+                    )
+                    .accessibilityValue(MonitorFanFormat.rpm(value))
+
+                    Text(MonitorFanFormat.rpm(value))
+                        .font(.callout).monospacedDigit()
+                        .foregroundStyle(MacTheme.textPrimary)
+                        .frame(width: 64, alignment: .trailing)
                 }
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .monitorFanGlassPanel(cornerRadius: 14)
-    }
-}
-
-private struct MonitorFanSnapshotSlider: View {
-    let value: Double
-    let range: ClosedRange<Double>
-
-    var body: some View {
-        GeometryReader { proxy in
-            let fraction = min(
-                1,
-                max(0, (value - range.lowerBound) / max(0.001, range.upperBound - range.lowerBound))
-            )
-            let knobX = max(0, min(proxy.size.width - 16, proxy.size.width * fraction - 8))
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(MacTheme.textSecondary.opacity(0.18))
-                    .frame(height: 5)
-                Capsule()
-                    .fill(MacTheme.accent)
-                    .frame(width: max(5, proxy.size.width * fraction), height: 5)
-                Circle()
-                    .fill(.white)
-                    .frame(width: 16, height: 16)
-                    .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
-                    .offset(x: knobX)
-            }
-            .frame(maxHeight: .infinity)
-        }
-        .frame(height: 22)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct MonitorFanSnapshotSwitch: View {
-    let isOn: Bool
-    let label: String
-
-    var body: some View {
-        ZStack(alignment: isOn ? .trailing : .leading) {
-            Capsule()
-                .fill(isOn ? MacTheme.accent : MacTheme.textSecondary.opacity(0.18))
-                .frame(width: 42, height: 24)
-            Circle()
-                .fill(.white)
-                .frame(width: 20, height: 20)
-                .padding(2)
-                .shadow(color: .black.opacity(0.12), radius: 1, y: 1)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(isOn ? "on" : "off")
+        .padding(.vertical, 2)
     }
 }

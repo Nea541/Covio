@@ -236,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.environment["COVIO_MONITOR_FAN_PREVIEW"] == "1" {
             NSApp.setActivationPolicy(.regular)
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 468, height: 668),
+                contentRect: NSRect(x: 0, y: 0, width: 508, height: 708),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false

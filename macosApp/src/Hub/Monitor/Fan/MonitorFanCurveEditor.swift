@@ -53,41 +53,6 @@ struct MonitorFanGlassButtonStyleModifier: ViewModifier {
     }
 }
 
-/// 风扇控制的内容面板。默认使用清透玻璃；辅助功能需要更高对比时退回不透明表面。
-private struct MonitorFanGlassPanelModifier: ViewModifier {
-    let cornerRadius: CGFloat
-    let tint: Color?
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-    @Environment(\.monitorFanForceOpaqueSurface) private var forceOpaqueSurface
-
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-    }
-
-    private var usesOpaqueSurface: Bool {
-        forceOpaqueSurface || reduceTransparency || colorSchemeContrast == .increased
-    }
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if usesOpaqueSurface {
-            content
-                .background(shape.fill(tint ?? MacTheme.surface))
-                .overlay(shape.strokeBorder(MacTheme.divider, lineWidth: 1))
-        } else {
-            content.glassSurface(cornerRadius: cornerRadius, tint: tint, mode: .clear)
-        }
-    }
-}
-
-extension View {
-    @MainActor
-    func monitorFanGlassPanel(cornerRadius: CGFloat, tint: Color? = nil) -> some View {
-        modifier(MonitorFanGlassPanelModifier(cornerRadius: cornerRadius, tint: tint))
-    }
-}
-
 /// 所有风扇共享的温度到风量曲线编辑器。
 ///
 /// 拖动只更新本地草稿。松手时一次提交，避免连续写配置打断手势。
@@ -108,18 +73,14 @@ struct MonitorFanCurveEditor: View {
     @State private var selectedPointIndex = 0
     @State private var draggingPointIndex: Int?
     @State private var preciseExpanded = false
-    @State private var hoveredPointIndex: Int?
-    @Namespace private var pointGlassNamespace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.monitorFanForceOpaqueSurface) private var forceOpaqueSurface
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: MacTheme.space2) {
+            HStack(spacing: MacTheme.space2) {
                 Text(ContractCopy.copyMonitorFanPresetCurve.text(for: language))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.callout.weight(.medium))
                     .foregroundStyle(MacTheme.textPrimary)
-                Spacer(minLength: 0)
+                Spacer(minLength: MacTheme.space2)
                 if isCustomized {
                     Button {
                         onReset()
@@ -129,29 +90,27 @@ struct MonitorFanCurveEditor: View {
                             ContractCopy.copyMonitorFanResetPreset.text(for: language),
                             systemImage: "arrow.counterclockwise"
                         )
-                        .font(.system(size: 8, weight: .semibold))
                     }
-                    .modifier(MonitorFanGlassButtonStyleModifier(forceOpaque: forceOpaqueSurface))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .disabled(busy)
                 }
             }
 
             chartWithInteraction
-
             nodeToolbar
             legend
 
             DisclosureGroup(isExpanded: $preciseExpanded) {
                 preciseControls
-                    .padding(10)
-                    .monitorFanGlassPanel(cornerRadius: 12)
-                    .padding(.top, 6)
+                    .padding(.top, MacTheme.space1)
             } label: {
-                Text(ContractCopy.copyMonitorFanPreciseAdjust.text(for: language))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(MacTheme.textSecondary)
+                Label(
+                    ContractCopy.copyMonitorFanPreciseAdjust.text(for: language),
+                    systemImage: "slider.horizontal.3"
+                )
+                .font(.callout)
             }
-            .tint(MonitorFanPresetStyle.accent)
         }
         .onAppear(perform: syncDraft)
         .onChange(of: preset) { _, _ in
@@ -288,15 +247,10 @@ struct MonitorFanCurveEditor: View {
         .chartLegend(.hidden)
         .chartPlotStyle { plot in
             plot
-                .background(Color.clear)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(MacTheme.textSecondary.opacity(0.04))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .frame(height: 214)
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(MacTheme.divider.opacity(0.34), lineWidth: 0.75)
-                .allowsHitTesting(false)
-        }
+        .frame(height: 190)
         .animation(nil, value: draftPoints)
     }
 
@@ -324,104 +278,56 @@ struct MonitorFanCurveEditor: View {
     }
 
     private var nodeToolbar: some View {
-        GlassEffectContainer(spacing: 6) {
-            HStack(spacing: 4) {
+        HStack(spacing: MacTheme.space2) {
+            Picker(selection: $selectedPointIndex) {
                 ForEach(draftPoints.indices, id: \.self) { index in
-                    let selected = index == selectedPointIndex
-                    Button("\(index + 1)") {
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: HubMotion.tabSwitch)) {
-                            selectedPointIndex = index
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(
-                        selected && forceOpaqueSurface ? Color.white : MacTheme.textPrimary
-                    )
-                    .frame(width: 26, height: 24)
-                    .background(
-                        forceOpaqueSurface && selected
-                            ? MonitorFanPresetStyle.accent
-                            : Color.clear,
-                        in: Capsule()
-                    )
-                    .contentShape(Capsule())
-                    .glassEffect(
-                        forceOpaqueSurface
-                            ? .identity
-                            : selected
-                                ? .regular.tint(MonitorFanPresetStyle.accent).interactive()
-                                : (hoveredPointIndex == index ? .clear.interactive() : .identity),
-                        in: .capsule
-                    )
-                    .glassEffectID(
-                        selected && !forceOpaqueSurface ? "fan-point-selection" : nil,
-                        in: pointGlassNamespace
-                    )
-                    .glassEffectTransition(.matchedGeometry)
-                    .accessibilityLabel(
-                        String(
-                            format: ContractCopy.copyMonitorFanControlPoint.text(for: language),
-                            index + 1
-                        )
-                    )
-                    .disabled(busy)
-                    .onHover { inside in
-                        hoveredPointIndex = inside ? index : nil
-                    }
+                    Text(pointTitle(index)).tag(index)
                 }
-
-                Spacer(minLength: 0)
-
-                Button {
-                    addPoint()
-                } label: {
-                    Image(systemName: "plus")
-                        .frame(width: 24, height: 24)
-                }
-                .modifier(MonitorFanGlassButtonStyleModifier(
-                    shape: .circle,
-                    forceOpaque: forceOpaqueSurface
-                ))
-                .help(ContractCopy.copyMonitorFanAddPoint.text(for: language))
-                .accessibilityLabel(ContractCopy.copyMonitorFanAddPoint.text(for: language))
-                .disabled(busy || draftPoints.count >= MonitorFanPolicy.maximumCurvePointCount)
-
-                Button {
-                    deletePoint()
-                } label: {
-                    Image(systemName: "minus")
-                        .frame(width: 24, height: 24)
-                }
-                .modifier(MonitorFanGlassButtonStyleModifier(
-                    shape: .circle,
-                    forceOpaque: forceOpaqueSurface
-                ))
-                .help(ContractCopy.copyMonitorFanDeletePoint.text(for: language))
-                .accessibilityLabel(ContractCopy.copyMonitorFanDeletePoint.text(for: language))
-                .disabled(busy || draftPoints.count <= 2)
+            } label: {
+                Text(pointTitle(selectedPointIndex))
             }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(ContractCopy.copyMonitorFanPresetCurve.text(for: language))
+            .disabled(busy || draftPoints.isEmpty)
+
+            Button {
+                addPoint()
+            } label: {
+                Image(systemName: "plus")
+                    .frame(width: 16, height: 16)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help(ContractCopy.copyMonitorFanAddPoint.text(for: language))
+            .accessibilityLabel(ContractCopy.copyMonitorFanAddPoint.text(for: language))
+            .disabled(busy || draftPoints.count >= MonitorFanPolicy.maximumCurvePointCount)
+
+            Button {
+                deletePoint()
+            } label: {
+                Image(systemName: "minus")
+                    .frame(width: 16, height: 16)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help(ContractCopy.copyMonitorFanDeletePoint.text(for: language))
+            .accessibilityLabel(ContractCopy.copyMonitorFanDeletePoint.text(for: language))
+            .disabled(busy || draftPoints.count <= 2)
         }
-        .animation(
-            reduceMotion ? nil : .easeOut(duration: HubMotion.tabSwitch),
-            value: selectedPointIndex
-        )
-        .animation(
-            reduceMotion ? nil : .easeOut(duration: HubMotion.tabSwitch),
-            value: hoveredPointIndex
-        )
     }
 
     private var legend: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: MacTheme.space1) {
             Capsule()
                 .fill(MonitorFanPresetStyle.accent)
                 .frame(width: 20, height: 2)
             Text(ContractCopy.copyMonitorFanPresetLegend.text(for: language))
-                .font(.system(size: 8, weight: .medium))
+                .font(.caption2)
                 .foregroundStyle(MacTheme.textSecondary)
 
-            Spacer(minLength: 8)
+            Spacer(minLength: MacTheme.space2)
 
             ZStack {
                 Circle()
@@ -432,36 +338,20 @@ struct MonitorFanCurveEditor: View {
                     .frame(width: 3, height: 3)
             }
             Text(currentFlowText)
-                .font(.system(size: 8, weight: .medium))
+                .font(.caption2)
                 .foregroundStyle(MacTheme.textSecondary)
                 .monospacedDigit()
         }
+        .accessibilityElement(children: .combine)
     }
 
+    @ViewBuilder
     private var preciseControls: some View {
-        Group {
-            if draftPoints.indices.contains(selectedPointIndex) {
-                let point = draftPoints[selectedPointIndex]
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(String(
-                            format: ContractCopy.copyMonitorFanControlPoint.text(for: language),
-                            selectedPointIndex + 1
-                        ))
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(MacTheme.textSecondary)
-                        Spacer(minLength: 0)
-                        Text("\(Int(point.temperature.rounded())) °C · \(Int(point.percent.rounded()))%")
-                            .font(.system(size: 9, design: .rounded))
-                            .foregroundStyle(MacTheme.textSecondary)
-                            .monospacedDigit()
-                    }
-
-                    HStack(spacing: 8) {
-                        Text(ContractCopy.copyMonitorFanTemperature.text(for: language))
-                            .font(.system(size: 8))
-                            .foregroundStyle(MacTheme.textSecondary)
-                            .frame(width: 42, alignment: .leading)
+        if draftPoints.indices.contains(selectedPointIndex) {
+            let point = draftPoints[selectedPointIndex]
+            VStack(alignment: .leading, spacing: MacTheme.space2) {
+                LabeledContent(ContractCopy.copyMonitorFanTemperature.text(for: language)) {
+                    HStack(spacing: MacTheme.space2) {
                         Slider(
                             value: Binding(
                                 get: { draftPoints[selectedPointIndex].temperature },
@@ -476,18 +366,23 @@ struct MonitorFanCurveEditor: View {
                             in: MonitorFanPresetCurve.editableTemperatureRange(
                                 index: selectedPointIndex,
                                 points: draftPoints
-                            )
-                        ) { editing in
-                            if !editing { commitDraft() }
-                        }
+                            ),
+                            step: 1,
+                            onEditingChanged: { editing in
+                                if !editing { commitDraft() }
+                            }
+                        )
                         .disabled(busy)
-                    }
 
-                    HStack(spacing: 8) {
-                        Text(ContractCopy.copyMonitorFanAirflow.text(for: language))
-                            .font(.system(size: 8))
+                        Text("\(Int(point.temperature.rounded())) °C")
                             .foregroundStyle(MacTheme.textSecondary)
-                            .frame(width: 42, alignment: .leading)
+                            .monospacedDigit()
+                            .frame(width: 52, alignment: .trailing)
+                    }
+                }
+
+                LabeledContent(ContractCopy.copyMonitorFanAirflow.text(for: language)) {
+                    HStack(spacing: MacTheme.space2) {
                         Slider(
                             value: Binding(
                                 get: { draftPoints[selectedPointIndex].percent },
@@ -499,15 +394,29 @@ struct MonitorFanCurveEditor: View {
                                     )
                                 }
                             ),
-                            in: 0...100
-                        ) { editing in
-                            if !editing { commitDraft() }
-                        }
+                            in: 0...100,
+                            step: 1,
+                            onEditingChanged: { editing in
+                                if !editing { commitDraft() }
+                            }
+                        )
                         .disabled(busy)
+
+                        Text("\(Int(point.percent.rounded()))%")
+                            .foregroundStyle(MacTheme.textSecondary)
+                            .monospacedDigit()
+                            .frame(width: 52, alignment: .trailing)
                     }
                 }
             }
         }
+    }
+
+    private func pointTitle(_ index: Int) -> String {
+        String(
+            format: ContractCopy.copyMonitorFanControlPoint.text(for: language),
+            index + 1
+        )
     }
 
     private var currentFlowText: String {
