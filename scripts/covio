@@ -24,6 +24,7 @@ MAIN_REF="$REMOTE/$MAIN_BRANCH"
 # release worktree 与仓库并列放在 _worktrees/<仓库目录名>/ 下。
 PRIMARY_CHECKOUT="$(release_primary_checkout "$ROOT")"
 WORKTREE_ROOT="${COVIO_WORKTREE_ROOT:-$(dirname "$PRIMARY_CHECKOUT")/_worktrees/$(basename "$PRIMARY_CHECKOUT")}"
+RELEASE_BUILD_WORKTREE="$(release_build_worktree "$ROOT")"
 RELEASE_DERIVED_DATA="$(release_derived_data_path "$ROOT")"
 
 say() { printf '==> %s\n' "$*"; }
@@ -450,14 +451,24 @@ release_draft() {
     [[ "$ci" == "success" ]] || die "CI on ${commit:0:12} is $ci. Wait for it, or pass --skip-ci-check."
   fi
 
-  local worktree="$WORKTREE_ROOT/release-${tag#v}"
+  local worktree="$RELEASE_BUILD_WORKTREE"
   if [[ -e "$worktree" ]]; then
-    [[ "$(git -C "$worktree" rev-parse HEAD)" == "$commit" ]] \
-      || die "$worktree exists at another commit. Remove it first."
-    say "Reusing $worktree"
+    local worktree_top worktree_real
+    worktree_top="$(git -C "$worktree" rev-parse --show-toplevel 2>/dev/null || true)"
+    worktree_real="$(cd "$worktree" 2>/dev/null && pwd -P || true)"
+    [[ -n "$worktree_top" && "$worktree_top" == "$worktree_real" ]] \
+      || die "$worktree exists but is not a standalone Git worktree. Remove it first."
+    [[ -z "$(git -C "$worktree" status --porcelain --untracked-files=normal)" ]] \
+      || die "$worktree has local changes. Clean it before running release draft."
+    if [[ "$(git -C "$worktree" rev-parse HEAD)" == "$commit" ]]; then
+      say "Reusing release build worktree $worktree"
+    else
+      say "Updating release build worktree $worktree to ${commit:0:12}"
+      git -C "$worktree" checkout --quiet --detach "$commit"
+    fi
   else
-    say "Creating detached worktree $worktree at ${commit:0:12}"
-    mkdir -p "$WORKTREE_ROOT"
+    say "Creating reusable release build worktree $worktree at ${commit:0:12}"
+    mkdir -p "$(dirname "$worktree")"
     git -C "$ROOT" worktree add --quiet --detach "$worktree" "$commit"
   fi
 
