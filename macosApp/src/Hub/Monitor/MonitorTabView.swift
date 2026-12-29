@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Stats 风格的实时监控页。
+/// 实时监控。设备控制优先，下一行显示资源占用，末行显示传输速率。
 ///
 /// 页面只在自己出现时运行采样任务。`HubView` 切到别的页后，SwiftUI 会取消
 /// `.task`，采样器随之停止。
@@ -46,22 +46,37 @@ struct MonitorTabView: View {
         self.displayPopoverInitiallyPresented = displayPopoverInitiallyPresented
         self.screenPowerRequest = screenPowerRequest
         self.onConsumeScreenPowerRequest = onConsumeScreenPowerRequest
+        #if DEBUG
+        if !runsSampling {
+            _fanControlModel = StateObject(wrappedValue: MonitorFanControlModel(
+                previewConfiguration: .defaultValue, availability: .ready
+            ))
+        }
+        #endif
         _snapshot = State(initialValue: initialSnapshot)
         _history = State(initialValue: initialHistory)
         _powerHistory = State(initialValue: initialPowerHistory)
     }
 
-    private let columns = Array(
-        repeating: GridItem(.flexible(minimum: 170), spacing: MacTheme.space3),
-        count: 3
-    )
-
     var body: some View {
-        VStack(alignment: .leading, spacing: MacTheme.space2) {
+        VStack(alignment: .leading, spacing: MacTheme.space4) {
             toolbarRow
-            overview
+            HStack(spacing: MacTheme.space4) {
+                powerCard
+                displayCard
+                fanCard
+            }
+            HStack(spacing: MacTheme.space4) {
+                cpuCard
+                gpuCard
+                memoryCard
+            }
+            HStack(spacing: MacTheme.space4) {
+                diskCard
+                networkCard
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .task {
             fanControlModel.updateGlobalHelperStatus(runtime?.helperStatus ?? powerModel?.helperStatus)
             guard runsSampling else { return }
@@ -81,35 +96,71 @@ struct MonitorTabView: View {
         }
     }
 
-    @ViewBuilder
     private var toolbarRow: some View {
-        HStack(spacing: MacTheme.space2) {
-            statusRow
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if runtime?.monitorHistoryReport != nil {
-                Button(ContractCopy.copyMonitorReportOpen.text(for: language)) {
-                    reportPresented = true
+        HStack(spacing: MacTheme.space4) {
+            if snapshot.sampledAt == .distantPast {
+                Label(ContractCopy.copyMonitorPowerHistoryAccumulating.text(for: language),
+                      systemImage: "clock")
+            } else {
+                HStack(spacing: 7) {
+                    Circle().fill(.green).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text(ContractCopy.copyMonitorLive.text(for: language)).fontWeight(.semibold)
+                    Text(snapshot.sampledAt, format: .dateTime.hour().minute().second())
+                        .monospacedDigit().foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                Divider().frame(height: 14)
+                Label {
+                    HStack(spacing: 4) {
+                        Text(ContractCopy.copyMonitorThermal.text(for: language))
+                        Text(thermalLabel.text(for: language)).fontWeight(.medium)
+                    }
+                } icon: {
+                    Image(systemName: "thermometer.medium")
+                }
+                .foregroundStyle(thermalColor)
+                .accessibilityElement(children: .combine)
+                if let cpu = snapshot.cpu {
+                    Label {
+                        HStack(spacing: 4) {
+                            Text(ContractCopy.copyMonitorUptime.text(for: language))
+                            Text(MonitorFormat.duration(cpu.uptime)).monospacedDigit()
+                        }
+                    } icon: {
+                        Image(systemName: "clock")
+                    }
+                    .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if runtime?.monitorHistoryReport != nil || !runsSampling {
+                Button { reportPresented = true } label: {
+                    Label(ContractCopy.copyMonitorReportOpen.text(for: language),
+                          systemImage: "chart.xyaxis.line")
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                .allowsHitTesting(runtime?.monitorHistoryReport != nil)
                 .accessibilityHint(ContractCopy.copyMonitorReportSummary.text(for: language))
             }
         }
+        .font(.callout)
         .frame(height: HubMetrics.monitorToolbarHeight)
     }
 
-    private var overview: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            LazyVGrid(columns: columns, spacing: MacTheme.space3) {
-                cpuCard
-                gpuCard
-                memoryCard
-                diskCard
-                networkCard
-                powerCard
-                displayCard
-                fanCard
-            }
+    private var thermalLabel: LocalizedCopy {
+        switch snapshot.thermal {
+        case .nominal: ContractCopy.copyMonitorThermalNominal
+        case .fair: ContractCopy.copyMonitorThermalFair
+        case .serious: ContractCopy.copyMonitorThermalSerious
+        case .critical: ContractCopy.copyMonitorThermalCritical
+        }
+    }
+
+    private var thermalColor: Color {
+        switch snapshot.thermal {
+        case .nominal: .secondary
+        case .fair: MacTheme.warningText
+        case .serious, .critical: MacTheme.errorText
         }
     }
 
@@ -159,15 +210,6 @@ struct MonitorTabView: View {
         }
     }
 
-    // MARK: - 状态行
-
-    private var statusRow: some View {
-        Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: 18)
-            .accessibilityHidden(true)
-    }
-
     // MARK: - 卡片
 
     @ViewBuilder
@@ -175,14 +217,12 @@ struct MonitorTabView: View {
         if let cpu = snapshot.cpu {
             MonitorGaugeCard(
                 kind: .cpu,
-                fraction: cpu.usage,
                 value: MonitorFormat.percent(cpu.usage),
                 history: history.cpu,
                 accent: MonitorCardKind.cpu.accent,
                 language: language,
                 perCore: cpu.perCore,
                 details: [
-                    .init(ContractCopy.copyMonitorPerCore.text(for: language), MonitorFormat.percent(cpu.perCore.reduce(0, +) / Double(max(1, cpu.perCore.count)))),
                     .init(ContractCopy.copyMonitorLoad1.text(for: language), MonitorFormat.load(cpu.loadAverage)),
                     .init(ContractCopy.copyMonitorCores.text(for: language), "\(cpu.coreCount)"),
                 ]
@@ -197,7 +237,6 @@ struct MonitorTabView: View {
         if let gpu = snapshot.gpu {
             MonitorGaugeCard(
                 kind: .gpu,
-                fraction: gpu.usage,
                 value: MonitorFormat.percent(gpu.usage),
                 history: history.gpu,
                 accent: MonitorCardKind.gpu.accent,
@@ -219,10 +258,10 @@ struct MonitorTabView: View {
             let fraction = memory.used / memory.total
             MonitorGaugeCard(
                 kind: .memory,
-                fraction: fraction,
                 value: MonitorFormat.percent(fraction),
                 history: history.memory,
-                accent: MonitorCardKind.memory.accent,
+                accent: memory.pressure == .critical ? MacTheme.errorText
+                    : memory.pressure == .warning ? MacTheme.warningText : MonitorCardKind.memory.accent,
                 language: language,
                 perCore: nil,
                 details: [
@@ -240,55 +279,25 @@ struct MonitorTabView: View {
     @ViewBuilder
     private var diskCard: some View {
         if let disk = snapshot.disk, disk.total > 0 {
-            let fraction = disk.used / disk.total
-            MonitorGaugeCard(
-                kind: .disk,
-                fraction: fraction,
-                value: MonitorFormat.percent(fraction),
-                history: history.disk,
-                accent: MonitorCardKind.disk.accent,
-                language: language,
-                perCore: nil,
-                details: [
-                    .init(ContractCopy.copyMonitorDiskRead.text(for: language), MonitorFormat.rate(disk.readRate)),
-                    .init(ContractCopy.copyMonitorDiskWrite.text(for: language), MonitorFormat.rate(disk.writeRate)),
-                    .init(ContractCopy.copyMonitorDiskFree.text(for: language), MonitorFormat.bytes(disk.free)),
-                ]
-            )
+            MonitorDiskCard(disk: disk, history: history, language: language)
         } else {
             MonitorUnavailableCard(kind: .disk, language: language)
         }
     }
 
-    @ViewBuilder
     private var powerCard: some View {
-        if let power = snapshot.power {
-            MonitorPowerCard(
-                power: power,
-                history: powerHistory,
-                language: language,
-                reduceMotion: reduceMotion,
-                powerModel: powerModel,
-                popoverCoordinator: popoverCoordinator,
-                popoverInitiallyPresented: powerPopoverInitiallyPresented,
-                screenPowerRequest: screenPowerRequest,
-                onConsumeScreenPowerRequest: onConsumeScreenPowerRequest,
-                onOpenApp: openApplication
-            )
-        } else {
-            MonitorPowerCard(
-                power: MonitorSnapshot.Power.empty,
-                history: powerHistory,
-                language: language,
-                reduceMotion: reduceMotion,
-                powerModel: powerModel,
-                popoverCoordinator: popoverCoordinator,
-                popoverInitiallyPresented: powerPopoverInitiallyPresented,
-                screenPowerRequest: screenPowerRequest,
-                onConsumeScreenPowerRequest: onConsumeScreenPowerRequest,
-                onOpenApp: openApplication
-            )
-        }
+        MonitorPowerCard(
+            power: snapshot.power ?? .empty,
+            history: powerHistory,
+            language: language,
+            reduceMotion: reduceMotion,
+            powerModel: powerModel,
+            popoverCoordinator: popoverCoordinator,
+            popoverInitiallyPresented: powerPopoverInitiallyPresented,
+            screenPowerRequest: screenPowerRequest,
+            onConsumeScreenPowerRequest: onConsumeScreenPowerRequest,
+            onOpenApp: openApplication
+        )
     }
 
     @ViewBuilder
@@ -317,11 +326,12 @@ struct MonitorTabView: View {
     @ViewBuilder
     private var networkCard: some View {
         if let network = snapshot.network {
-            MonitorNetworkCard(
-                network: network,
-                downloadHistory: history.download,
-                uploadHistory: history.upload,
-                language: language
+            MonitorTransferCard(
+                kind: .network, language: language, info: network.interfaceName,
+                primary: .init(label: ContractCopy.copyMonitorNetworkDownload, symbol: "arrow.down",
+                               current: network.downloadRate, history: history.download, color: .blue),
+                secondary: .init(label: ContractCopy.copyMonitorNetworkUpload, symbol: "arrow.up",
+                                 current: network.uploadRate, history: history.upload, color: .teal)
             )
         } else {
             MonitorUnavailableCard(kind: .network, language: language)
@@ -385,14 +395,22 @@ enum MonitorCardKind {
 
     var accent: Color {
         switch self {
-        case .cpu: MacTheme.color(ContractColors.tokenColorBrand)
-        case .gpu: MacTheme.accent
-        case .memory: MacTheme.color(ContractColors.tokenColorSuccessFill)
-        case .disk: MacTheme.color(ContractColors.tokenColorWarningFill)
-        case .network: MacTheme.color(ContractColors.tokenColorErrorText)
-        case .power: MacTheme.color(ContractColors.tokenColorSuccessFill)
-        case .display: MacTheme.color(ContractColors.tokenColorBrand)
-        case .fan: MacTheme.color(ContractColors.tokenColorBrand)
+        case .cpu: .blue
+        case .gpu: .purple
+        case .memory: .teal
+        case .disk: .orange
+        case .network: .blue
+        case .power: .mint
+        case .display: .indigo
+        case .fan: .orange
+        }
+    }
+
+    var height: CGFloat {
+        switch self {
+        case .power, .display, .fan: HubMetrics.monitorCardHeight
+        case .cpu, .gpu, .memory: HubMetrics.monitorPerformanceHeight
+        case .disk, .network: HubMetrics.monitorTransferHeight
         }
     }
 }
@@ -457,6 +475,12 @@ private struct MonitorPowerCard: View {
         }
     }
 
+    private var configuredLimit: String? {
+        guard power.hasBattery, let model = powerModel as? any ChargeLimitControlModel,
+              model.chargeLimitEnabled else { return nil }
+        return "\(ContractCopy.copyMonitorPowerChargeLimitTitle.text(for: language))  \(model.chargeLimitPercent)%"
+    }
+
     private var detailActionText: String {
         if detailsPresented {
             return powerModel == nil
@@ -476,33 +500,51 @@ private struct MonitorPowerCard: View {
                 kind: .power,
                 accent: accent,
                 language: language,
-                combinesAccessibility: false
+                combinesAccessibility: false,
+                action: detailActionText,
+                expanded: detailsPresented
             ) {
-                VStack(alignment: .leading, spacing: MacTheme.space2) {
-                    HStack(spacing: MacTheme.space3) {
-                        MonitorPowerRing(
-                            fraction: batteryFraction,
-                            accent: accent,
-                            value: batteryValue,
-                            isCharging: power.supply == .charging,
-                            chargingPulse: chargingPulse,
-                            reduceMotion: reduceMotion
-                        )
-                        MonitorPowerTrendSection(
-                            power: power,
-                            history: history,
-                            language: language,
-                            powerAccent: accent,
-                            temperatureAccent: temperatureAccent,
-                            warning: warningHint
-                        )
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: MacTheme.space4) {
+                    if power.hasBattery {
+                        MonitorPowerRing(fraction: batteryFraction, accent: accent, value: batteryValue,
+                                         isCharging: power.supply == .charging, chargingPulse: chargingPulse,
+                                         reduceMotion: reduceMotion)
                     }
-                    Spacer(minLength: 0)
-                    MonitorDetailRows(details: cardDetails)
-                    detailActionRow
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(statusText).font(.headline)
+                        if let warning = warningHint {
+                            Label(warning.text, systemImage: warning.symbol)
+                                .font(.caption).foregroundStyle(warning.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else if let configuredLimit {
+                            Text(configuredLimit)
+                                .font(.callout).monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        HStack(spacing: 9) {
+                            Label(MonitorPowerFormat.watts(power.watts), systemImage: "bolt.fill")
+                                .foregroundStyle(accent)
+                            if power.hasBattery {
+                                Label(MonitorPowerFormat.temperature(power.temperatureCelsius),
+                                      systemImage: "thermometer.medium")
+                                    .foregroundStyle(temperatureAccent)
+                            }
+                        }
+                        .font(.callout.weight(.medium)).monospacedDigit()
+                        .labelStyle(.titleAndIcon)
+                        .lineLimit(1).minimumScaleFactor(0.85)
+                    }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 0)
+                MonitorPowerDualLineChart(
+                    powerValues: history.recentPower.map(Optional.some),
+                    temperatureValues: power.hasBattery ? history.recentTemperature.map(Optional.some) : [],
+                    powerAccent: accent, temperatureAccent: temperatureAccent,
+                    emptyText: ContractCopy.copyMonitorPowerHistoryAccumulating.text(for: language)
+                )
+                .frame(height: 39)
+                .help(ContractCopy.copyMonitorPowerTrendWindow.text(for: language))
             }
         }
         .buttonStyle(.plain)
@@ -595,8 +637,11 @@ private struct MonitorPowerCard: View {
 
     private var accessibilityLabel: String {
         let percent = MonitorPowerFormat.percent(power.batteryPercent)
-        let temperature = MonitorPowerFormat.temperature(power.temperatureCelsius)
-        return "\(ContractCopy.copyMonitorTitleBattery.text(for: language)), \(statusText), \(percent), \(temperature)"
+        let readings = [ContractCopy.copyMonitorTitleBattery.text(for: language), statusText,
+                        power.hasBattery ? percent : nil, MonitorPowerFormat.watts(power.watts),
+                        power.hasBattery ? MonitorPowerFormat.temperature(power.temperatureCelsius) : nil,
+                        warningHint?.text ?? configuredLimit]
+        return readings.compactMap { $0 }.joined(separator: ", ")
     }
 
     private func toggleDetails() {
@@ -626,45 +671,6 @@ private struct MonitorPowerCard: View {
 
     private var batteryValue: String {
         power.hasBattery ? MonitorPowerFormat.percent(power.batteryPercent) : "—"
-    }
-
-    private var cardDetails: [MonitorDetail] {
-        var details = [
-            MonitorDetail(ContractCopy.copyMonitorBatteryState.text(for: language), statusText),
-            MonitorDetail(
-                ContractCopy.copyMonitorPowerDraw.text(for: language),
-                MonitorPowerFormat.watts(power.watts)
-            ),
-        ]
-        if power.hasBattery {
-            details.append(
-                MonitorDetail(
-                    ContractCopy.copyMonitorPowerTemperature.text(for: language),
-                    MonitorPowerFormat.temperature(power.temperatureCelsius)
-                )
-            )
-        }
-        return details
-    }
-
-    private var detailActionRow: some View {
-        HStack(spacing: 4) {
-            Text(detailActionText)
-                .foregroundStyle(MacTheme.textSecondary)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 8, weight: .bold))
-                .foregroundStyle(accent)
-                .rotationEffect(detailsPresented ? .degrees(90) : .zero)
-                .animation(
-                    reduceMotion
-                        ? nil
-                        : .easeInOut(duration: MonitorPowerFormat.detailAnimationSeconds),
-                    value: detailsPresented
-                )
-        }
-        .font(.system(size: 9, weight: .medium))
-        .frame(height: 12)
     }
 
     private var warningHint: MonitorPowerWarning? {
@@ -728,75 +734,7 @@ private struct MonitorPowerRing: View {
                         .offset(x: 2, y: 2)
                 }
             }
-            .frame(width: 72, height: 72)
             .accessibilityHidden(true)
-    }
-}
-
-private struct MonitorPowerTrendSection: View {
-    let power: MonitorSnapshot.Power
-    let history: MonitorPowerHistory
-    let language: AppLanguage
-    let powerAccent: Color
-    let temperatureAccent: Color
-    let warning: MonitorPowerWarning?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4) {
-                if let warning {
-                    Label(warning.text, systemImage: warning.symbol)
-                        .foregroundStyle(warning.color)
-                } else {
-                    Text(ContractCopy.copyMonitorPowerTrendTitle.text(for: language))
-                        .foregroundStyle(MacTheme.textSecondary)
-                }
-                Spacer(minLength: 0)
-                Text(ContractCopy.copyMonitorPowerTrendWindow.text(for: language))
-                    .font(.system(size: 7, weight: .medium))
-                    .foregroundStyle(MacTheme.textSecondary)
-            }
-            .font(.system(size: 9, weight: .semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-
-            HStack(spacing: 7) {
-                trendLegend(
-                    symbol: "bolt.fill",
-                    value: MonitorPowerFormat.watts(power.watts),
-                    color: powerAccent
-                )
-                trendLegend(
-                    symbol: "thermometer.medium",
-                    value: MonitorPowerFormat.temperature(power.temperatureCelsius),
-                    color: temperatureAccent
-                )
-                Spacer(minLength: 0)
-            }
-
-            MonitorPowerDualLineChart(
-                powerValues: history.recentPower.map(Optional.some),
-                temperatureValues: power.hasBattery
-                    ? history.recentTemperature.map(Optional.some)
-                    : [],
-                powerAccent: powerAccent,
-                temperatureAccent: temperatureAccent,
-                emptyText: ContractCopy.copyMonitorPowerHistoryAccumulating.text(for: language)
-            )
-            .frame(height: 42)
-        }
-    }
-
-    private func trendLegend(symbol: String, value: String, color: Color) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: symbol)
-                .font(.system(size: 7, weight: .semibold))
-                .foregroundStyle(color)
-            Text(value)
-                .font(.system(size: 8, weight: .semibold, design: .rounded))
-                .foregroundStyle(MacTheme.textPrimary)
-                .monospacedDigit()
-        }
     }
 }
 
@@ -831,12 +769,12 @@ private struct MonitorPowerDualLineChart: View {
 
                 if !hasAnyData {
                     Text(emptyText)
-                        .font(.system(size: 8, weight: .medium))
+                        .font(.caption)
                         .foregroundStyle(MacTheme.textSecondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if !hasEnoughData {
                     Text(emptyText)
-                        .font(.system(size: 7, weight: .medium))
+                        .font(.caption)
                         .foregroundStyle(MacTheme.textSecondary)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
@@ -1201,7 +1139,7 @@ struct MonitorPowerDetailPanel: View {
 struct MonitorDetail: Identifiable {
     let label: String
     let value: String
-    var id: String { "\(label):\(value)" }
+    var id: String { label }
 
     init(_ label: String, _ value: String) {
         self.label = label
@@ -1213,32 +1151,24 @@ struct MonitorDetailRows: View {
     let details: [MonitorDetail]
 
     var body: some View {
-        VStack(spacing: 4) {
-            ForEach(details.prefix(3)) { detail in
+        VStack(spacing: 5) {
+            ForEach(details) { detail in
                 HStack(spacing: MacTheme.space2) {
-                    Text(detail.label)
-                        .foregroundStyle(MacTheme.textSecondary)
-                    Spacer(minLength: MacTheme.space1)
-                    Text(detail.value)
-                        .foregroundStyle(MacTheme.textPrimary)
-                        .lineLimit(1)
+                    Text(detail.label).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text(detail.value).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.85)
+                        .help(detail.value)
                 }
+                .accessibilityElement(children: .combine)
             }
         }
-        .font(.system(size: 11, weight: .medium))
+        .font(.callout)
     }
-}
-
-struct MonitorCardStatusIndicator {
-    let accessibilityLabel: String
-    let accessibilityValue: String
-    let color: Color
-    let symbolName: String
 }
 
 private struct MonitorGaugeCard: View {
     let kind: MonitorCardKind
-    let fraction: Double
     let value: String
     let history: [Double]
     let accent: Color
@@ -1247,91 +1177,84 @@ private struct MonitorGaugeCard: View {
     let details: [MonitorDetail]
 
     var body: some View {
-        MonitorCardShell(kind: kind, accent: accent, language: language) {
-            VStack(alignment: .leading, spacing: MacTheme.space2) {
-                HStack(spacing: MacTheme.space3) {
-                    MonitorRing(fraction: fraction, accent: accent, value: value)
-                    VStack(alignment: .leading, spacing: MacTheme.space1) {
-                        Text(ContractCopy.copyMonitorUsage.text(for: language))
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(MacTheme.textSecondary)
-                        MonitorSparkline(values: history, accent: accent)
-                            .frame(height: 58)
-                    }
-                }
-
-                if let perCore {
+        MonitorCardShell(kind: kind, accent: accent, language: language, headline: value) {
+            MonitorTrend(series: [.init(values: history, color: accent)], scale: .percent)
+                .frame(height: 70)
+            Spacer(minLength: 0)
+            if let perCore, !perCore.isEmpty {
+                HStack {
+                    Text(ContractCopy.copyMonitorPerCore.text(for: language))
+                        .font(.callout).foregroundStyle(.secondary)
                     MonitorCoreBars(values: perCore, accent: accent)
                 }
-
-                Spacer(minLength: 0)
-                MonitorDetailRows(details: details)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(ContractCopy.copyMonitorPerCore.text(for: language))
+                .accessibilityValue(perCore.map(MonitorFormat.percent).joined(separator: ", "))
             }
+            MonitorDetailRows(details: details)
         }
     }
 }
 
-private struct MonitorNetworkCard: View {
-    let network: MonitorSnapshot.Network
-    let downloadHistory: [Double]
-    let uploadHistory: [Double]
+private struct MonitorDiskCard: View {
+    let disk: MonitorSnapshot.Disk
+    let history: MonitorHistory
     let language: AppLanguage
 
     var body: some View {
-        MonitorCardShell(kind: .network, accent: MonitorCardKind.network.accent, language: language) {
-            VStack(alignment: .leading, spacing: MacTheme.space2) {
-                HStack(spacing: MacTheme.space3) {
-                    rateBlock(
-                        title: ContractCopy.copyMonitorNetworkDownload.text(for: language),
-                        value: MonitorFormat.rate(network.downloadRate),
-                        symbol: "arrow.down",
-                        color: MacTheme.accent
-                    )
-                    Divider().frame(height: 34)
-                    rateBlock(
-                        title: ContractCopy.copyMonitorNetworkUpload.text(for: language),
-                        value: MonitorFormat.rate(network.uploadRate),
-                        symbol: "arrow.up",
-                        color: MacTheme.errorText
-                    )
-                }
+        MonitorTransferCard(
+            kind: .disk, language: language,
+            info: "\(ContractCopy.copyMonitorDiskUsed.text(for: language)) \(MonitorFormat.percent(disk.used / disk.total))"
+                + "  ·  \(ContractCopy.copyMonitorDiskFree.text(for: language)) \(MonitorFormat.bytes(disk.free))",
+            primary: .init(label: ContractCopy.copyMonitorDiskRead, symbol: "arrow.down",
+                           current: disk.readRate, history: history.diskRead, color: .orange),
+            secondary: .init(label: ContractCopy.copyMonitorDiskWrite, symbol: "arrow.up",
+                             current: disk.writeRate, history: history.diskWrite, color: .indigo)
+        )
+    }
+}
 
-                ZStack(alignment: .bottom) {
-                    MonitorSparkline(values: uploadHistory, accent: MacTheme.errorText.opacity(0.65))
-                    MonitorSparkline(values: downloadHistory, accent: MacTheme.accent)
-                }
-                .frame(height: 54)
-                .padding(.top, MacTheme.space1)
+private struct MonitorTransferCard: View {
+    struct Rate {
+        let label: LocalizedCopy
+        let symbol: String
+        let current: Double
+        let history: [Double]
+        let color: Color
+    }
 
-                Spacer(minLength: 0)
-                HStack(spacing: MacTheme.space2) {
-                    Text(ContractCopy.copyMonitorNetworkInterface.text(for: language))
-                        .foregroundStyle(MacTheme.textSecondary)
-                    Spacer(minLength: MacTheme.space1)
-                    Text(network.interfaceName)
-                        .foregroundStyle(MacTheme.textPrimary)
-                        .lineLimit(1)
-                }
-                .font(.system(size: 11, weight: .medium))
+    let kind: MonitorCardKind
+    let language: AppLanguage
+    let info: String
+    let primary: Rate
+    let secondary: Rate
+
+    var body: some View {
+        MonitorCardShell(kind: kind, accent: kind.accent, language: language, context: info) {
+            HStack(spacing: MacTheme.space4) {
+                rateBlock(primary)
+                Divider().frame(height: 34)
+                rateBlock(secondary)
             }
+            .padding(.top, 4)
+            MonitorTrend(series: [
+                .init(values: primary.history, color: primary.color),
+                .init(values: secondary.history, color: secondary.color)
+            ])
         }
     }
 
-    private func rateBlock(title: String, value: String, symbol: String, color: Color) -> some View {
+    private func rateBlock(_ rate: Rate) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 3) {
-                Image(systemName: symbol)
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(color)
-                Text(title)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(MacTheme.textSecondary)
+            HStack(spacing: 4) {
+                Image(systemName: rate.symbol)
+                    .fontWeight(.bold).foregroundStyle(rate.color)
+                Text(rate.label.text(for: language)).foregroundStyle(.secondary)
             }
-            Text(value)
-                .font(.system(size: 17, weight: .semibold, design: .rounded))
-                .foregroundStyle(MacTheme.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
+            .font(.callout)
+            Text(MonitorFormat.rate(rate.current))
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1342,17 +1265,13 @@ private struct MonitorUnavailableCard: View {
     let language: AppLanguage
 
     var body: some View {
-        MonitorCardShell(kind: kind, accent: kind.accent, language: language) {
-            VStack(alignment: .leading, spacing: MacTheme.space2) {
-                Spacer(minLength: 0)
-                Image(systemName: "waveform.slash")
-                    .font(.system(size: 24, weight: .light))
-                    .foregroundStyle(kind.accent.opacity(0.85))
-                Text(ContractCopy.copyMonitorUnavailable.text(for: language))
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(MacTheme.textSecondary)
-                Spacer(minLength: 0)
+        MonitorCardShell(kind: kind, accent: .secondary, language: language) {
+            VStack(spacing: MacTheme.space2) {
+                Image(systemName: "waveform.slash").font(.title)
+                Text(ContractCopy.copyMonitorUnavailable.text(for: language)).font(.callout)
             }
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
@@ -1362,179 +1281,194 @@ struct MonitorCardShell<Content: View>: View {
     let accent: Color
     let language: AppLanguage
     var combinesAccessibility = true
-    var statusIndicator: MonitorCardStatusIndicator?
-    var glassInteractive = false
+    var action: String?
+    var expanded = false
+    var headline: String?
+    var context: String?
     @ViewBuilder var content: Content
+    @State private var hovered = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+
+    private var highlighted: Bool { action != nil && (hovered || expanded) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MacTheme.space2) {
-            HStack(spacing: MacTheme.space2) {
+        let shape = RoundedRectangle(cornerRadius: MacTheme.cardRadius, style: .continuous)
+        VStack(alignment: .leading, spacing: MacTheme.space3) {
+            HStack(spacing: 9) {
                 Image(systemName: kind.symbolName)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(accent)
-                    .frame(width: 16, height: 16)
-                Text(kind.title.text(for: language))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(MacTheme.textPrimary)
-                Spacer(minLength: MacTheme.space1)
-                if let statusIndicator {
-                    Image(systemName: statusIndicator.symbolName)
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(statusIndicator.color)
-                        .frame(width: 12, height: 12)
-                        .background(statusIndicator.color.opacity(0.12), in: Circle())
-                        .overlay {
-                            Circle()
-                                .stroke(statusIndicator.color.opacity(0.28), lineWidth: 0.5)
-                        }
-                        .help(statusIndicator.accessibilityValue)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(statusIndicator.accessibilityLabel)
-                        .accessibilityValue(statusIndicator.accessibilityValue)
+                    .frame(width: 30, height: 30)
+                    .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                    .accessibilityHidden(true)
+                Text(kind.title.text(for: language)).font(.headline)
+                Spacer(minLength: 0)
+                if let headline {
+                    Text(headline)
+                        .font(.system(size: 26, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                }
+                if let context {
+                    Text(context).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if let action {
+                    Image(systemName: "chevron.right")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(highlighted ? accent : Color.secondary)
+                        .rotationEffect(expanded ? .degrees(90) : .zero)
+                        .frame(width: 24, height: 24)
+                        .background(highlighted ? accent.opacity(0.13) : Color.secondary.opacity(0.09), in: Circle())
+                        .help(action)
+                        .accessibilityHidden(true)
                 }
             }
-
             content
         }
-        .padding(MacTheme.space3)
-        .frame(maxWidth: .infinity).frame(height: HubMetrics.monitorCardHeight, alignment: .topLeading)
+        .padding(MacTheme.space4)
+        .frame(minWidth: 0, maxWidth: .infinity)
+        .frame(height: kind.height, alignment: .topLeading)
         .background {
-            ZStack {
-                MacTheme.surface.opacity(0.88)
-                cardBackground
+            shape.fill(MacTheme.surface.opacity(opaque ? 1 : 0.93))
+            if action != nil {
+                shape.fill(LinearGradient(
+                    colors: [accent.opacity(scheme == .dark ? 0.15 : 0.08), .clear],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ))
             }
-            .clipShape(shape)
         }
-        .glassSurface(cornerRadius: MacTheme.cardRadius, interactive: glassInteractive)
-        .overlay(shape.strokeBorder(accent.opacity(0.22), lineWidth: 1))
+        .overlay(shape.strokeBorder(highlighted ? accent.opacity(0.75) : Color.primary.opacity(0.08)))
+        .contentShape(shape)
+        .onHover { hovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: highlighted)
         .accessibilityElement(children: combinesAccessibility ? .combine : .contain)
-        .accessibilityLabel(kind.title.text(for: language))
-    }
-
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: MacTheme.cardRadius, style: .continuous)
-    }
-
-    private var cardBackground: LinearGradient {
-        LinearGradient(
-            colors: [
-                accent.opacity(0.14),
-                accent.opacity(0.05),
-                Color.clear,
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
     }
 }
-
-// MARK: - 图形件
 
 struct MonitorRing: View {
     let fraction: Double?
     let accent: Color
     let value: String
 
-    private var clampedFraction: Double? {
-        guard let fraction, fraction.isFinite else { return nil }
-        return min(1, max(0, fraction))
-    }
-
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(MacTheme.divider.opacity(0.8), lineWidth: 7)
-            if let clampedFraction {
-                Circle()
-                    .trim(from: 0, to: max(0.002, clampedFraction))
-                    .stroke(
-                        AngularGradient(
-                            colors: [accent.opacity(0.45), accent, accent.opacity(0.72)],
-                            center: .center
-                        ),
-                        style: StrokeStyle(lineWidth: 7, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .animation(.easeOut(duration: 0.28), value: clampedFraction)
-            }
+        MonitorDial(fraction: fraction, color: accent, thickness: 7) {
             Text(value)
-                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                .foregroundStyle(MacTheme.textPrimary)
-                .minimumScaleFactor(0.7)
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         }
-        .frame(width: 72, height: 72)
+        .frame(width: 76, height: 76)
         .accessibilityHidden(true)
     }
 }
 
-struct MonitorSparkline: View {
-    let values: [Double]
-    let accent: Color
-    var normalizesToRange = false
+/// Restrict comparisons to series in the same units. The pointer follows actual samples.
+struct MonitorTrend: View {
+    struct Series {
+        let values: [Double]
+        let color: Color
+    }
+
+    enum Scale {
+        case percent, rate, temperature
+
+        func format(_ value: Double) -> String {
+            switch self {
+            case .percent: MonitorFormat.percent(value)
+            case .rate: MonitorFormat.rate(value)
+            case .temperature: MonitorFanFormat.temperature(value)
+            }
+        }
+    }
+
+    let series: [Series]
+    var scale: Scale = .rate
+    @State private var cursor: CGFloat?
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
     var body: some View {
-        GeometryReader { proxy in
-            let line = linePath(in: proxy.size)
+        let count = series.map(\.values.count).min() ?? 0
+        let peak = scale == .percent ? 1 : max(1, series.compactMap { $0.values.max() }.max() ?? 0)
+        let base = scale == .temperature ? min(peak - 1, series.first?.values.min() ?? 0) : 0
+        GeometryReader { geometry in
+            let size = geometry.size
             ZStack {
-                areaPath(in: proxy.size)
-                    .fill(
-                        LinearGradient(
-                            colors: [accent.opacity(0.28), accent.opacity(0.02)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                line
-                    .stroke(
-                        LinearGradient(
-                            colors: [accent.opacity(0.7), accent],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        ),
-                        style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
-                    )
+                Canvas { context, size in
+                    let bottom = size.height - 3
+                    for fraction in [0.0, 0.5, 1.0] {
+                        let y = 3 + (bottom - 3) * fraction
+                        var guide = Path()
+                        guide.move(to: CGPoint(x: 0, y: y))
+                        guide.addLine(to: CGPoint(x: size.width, y: y))
+                        context.stroke(guide, with: .color(.secondary.opacity(0.18)),
+                                       style: StrokeStyle(lineWidth: 0.6, dash: [3, 4]))
+                    }
+                    guard count > 0 else { return }
+                    for (index, item) in series.enumerated() {
+                        let points = item.values.suffix(count).enumerated().map { offset, value in
+                            CGPoint(x: count == 1 ? size.width - 3 : 3 + (size.width - 6) * CGFloat(offset) / CGFloat(count - 1),
+                                    y: bottom - (bottom - 3) * min(1, max(0, (value - base) / (peak - base))))
+                        }
+                        guard let last = points.last else { continue }
+                        if count == 1 {
+                            context.fill(Path(ellipseIn: CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)),
+                                         with: .color(item.color))
+                            continue
+                        }
+                        var line = Path()
+                        line.addLines(points)
+                        var area = line
+                        area.addLine(to: CGPoint(x: last.x, y: bottom))
+                        area.addLine(to: CGPoint(x: 3, y: bottom))
+                        area.closeSubpath()
+                        context.fill(area, with: .linearGradient(
+                            Gradient(colors: [item.color.opacity(0.28), item.color.opacity(0.01)]),
+                            startPoint: .zero, endPoint: CGPoint(x: 0, y: bottom)
+                        ))
+                        context.stroke(line, with: .color(item.color),
+                                       style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round,
+                                                          dash: differentiate && index == 1 ? [4, 3] : []))
+                        let end = cursor.map { points[Self.index($0, count: count)] } ?? last
+                        context.fill(Path(ellipseIn: CGRect(x: end.x - 3, y: end.y - 3, width: 6, height: 6)),
+                                     with: .color(item.color))
+                    }
+                }
+                if let cursor, count > 0 {
+                    let index = Self.index(cursor, count: count)
+                    let x = count == 1 ? size.width - 3 : 3 + (size.width - 6) * CGFloat(index) / CGFloat(count - 1)
+                    Rectangle().fill(.secondary.opacity(0.35)).frame(width: 1).position(x: x, y: size.height / 2)
+                    HStack(spacing: 8) {
+                        ForEach(series.indices, id: \.self) { i in
+                            let item = series[i]
+                            let value = item.values[item.values.count - count + index]
+                            HStack(spacing: 3) {
+                                if series.count > 1 {
+                                    Image(systemName: i == 0 ? "arrow.down" : "arrow.up")
+                                        .foregroundStyle(item.color)
+                                }
+                                Text(scale.format(value))
+                            }
+                        }
+                    }
+                    .font(.caption.weight(.medium)).monospacedDigit()
+                    .padding(.vertical, 4).padding(.horizontal, 8)
+                    .background(.regularMaterial, in: Capsule())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: cursor < 0.5 ? .topTrailing : .topLeading)
+                }
+            }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let location): cursor = (location.x - 3) / max(1, size.width - 6)
+                case .ended: cursor = nil
+                }
             }
         }
         .accessibilityHidden(true)
     }
 
-    private func normalizedPoints(in size: CGSize) -> [CGPoint] {
-        let finiteValues = values.filter(\.isFinite)
-        let capacity = max(2, finiteValues.count)
-        let minimum = normalizesToRange ? finiteValues.min() ?? 0 : 0
-        let maximum = finiteValues.max() ?? minimum + 0.000_001
-        let range = max(0.000_001, maximum - minimum)
-        return finiteValues.enumerated().map { index, value in
-            let x = size.width * CGFloat(index) / CGFloat(max(1, capacity - 1))
-            let normalized = (value - minimum) / range
-            let y = size.height - (size.height - 3) * CGFloat(min(1, max(0, normalized)))
-            return CGPoint(x: x, y: max(1.5, y))
-        }
-    }
-
-    private func linePath(in size: CGSize) -> Path {
-        let points = normalizedPoints(in: size)
-        var path = Path()
-        guard let first = points.first else { return path }
-        path.move(to: first)
-        for point in points.dropFirst() {
-            path.addLine(to: point)
-        }
-        return path
-    }
-
-    private func areaPath(in size: CGSize) -> Path {
-        let points = normalizedPoints(in: size)
-        var path = Path()
-        guard let first = points.first, let last = points.last else { return path }
-        path.move(to: CGPoint(x: first.x, y: size.height))
-        path.addLine(to: first)
-        for point in points.dropFirst() {
-            path.addLine(to: point)
-        }
-        path.addLine(to: CGPoint(x: last.x, y: size.height))
-        path.closeSubpath()
-        return path
+    static func index(_ position: CGFloat, count: Int) -> Int {
+        Int((min(1, max(0, position)) * CGFloat(max(0, count - 1))).rounded())
     }
 }
 

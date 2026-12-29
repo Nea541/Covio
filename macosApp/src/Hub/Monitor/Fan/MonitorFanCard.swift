@@ -9,7 +9,6 @@ struct MonitorFanCard: View {
 
     @State private var popoverPresented = false
     @State private var popoverID = UUID().uuidString
-    @Environment(\.monitorFanForceOpaqueSurface) private var forceOpaqueSurface
 
     private var controlTemperature: Double? {
         model.configuration.controlTemperature(in: reading)
@@ -33,66 +32,67 @@ struct MonitorFanCard: View {
         return .systemControl
     }
 
-    private var statusIndicator: MonitorCardStatusIndicator {
-        MonitorCardStatusIndicator(
-            accessibilityLabel: ContractCopy.copyMonitorFanA11yStatus.text(for: language),
-            accessibilityValue: controlStatus.copy.text(for: language),
-            color: controlStatus.color,
-            symbolName: controlStatus.symbolName
-        )
-    }
-
-    private var controlSummaryText: String {
-        MonitorFanControlCopy.summary(
-            configuration: model.configuration,
-            reading: reading,
-            language: language
-        )
-    }
-
-    private var fanDetails: [MonitorDetail] {
-        reading.units.prefix(3).map { fan in
-            let percent = fan.usageFraction.map(MonitorFormat.percent) ?? "—"
-            let value = "\(percent) · \(MonitorFanFormat.rpm(fan.rpm)) / "
-                + MonitorFanFormat.targetRPM(fan.targetRPM)
-            return MonitorDetail(
-                String(
-                    format: ContractCopy.copyMonitorFanUnit.text(for: language),
-                    fan.index + 1
-                ),
-                value
-            )
+    private var summary: String {
+        let fans = reading.units.map { fan in
+            let name = String(format: ContractCopy.copyMonitorFanUnit.text(for: language), fan.index + 1)
+            return "\(name) \(MonitorFanFormat.rpm(fan.rpm))"
         }
+        return ([controlStatus.copy.text(for: language), usageText,
+                 MonitorFanFormat.temperature(controlTemperature)] + fans).joined(separator: ", ")
     }
 
     var body: some View {
-        MonitorCardShell(
-            kind: .fan,
-            accent: MonitorCardKind.fan.accent,
-            language: language,
-            combinesAccessibility: false,
-            statusIndicator: statusIndicator,
-            glassInteractive: true
-        ) {
-            VStack(alignment: .leading, spacing: MacTheme.space2) {
-                HStack(spacing: MacTheme.space3) {
-                    VStack(spacing: MacTheme.space1) {
-                        MonitorRing(
-                            fraction: usageFraction,
-                            accent: MonitorCardKind.fan.accent,
-                            value: usageText
-                        )
-                        Text(ContractCopy.copyMonitorUsage.text(for: language))
-                            .font(.system(size: 9, weight: .medium))
-                            .foregroundStyle(MacTheme.textSecondary)
+        Button {
+            setPopoverPresented(!popoverPresented)
+        } label: {
+            MonitorCardShell(
+                kind: .fan,
+                accent: MonitorCardKind.fan.accent,
+                language: language,
+                combinesAccessibility: false,
+                action: ContractCopy.copyMonitorFanDetails.text(for: language),
+                expanded: popoverPresented
+            ) {
+                HStack(spacing: MacTheme.space4) {
+                    MonitorRing(fraction: usageFraction, accent: MonitorCardKind.fan.accent, value: usageText)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(controlStatus.copy.text(for: language), systemImage: controlStatus.symbolName)
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(controlStatus.color)
+                        Label(MonitorFanFormat.temperature(controlTemperature), systemImage: "thermometer.medium")
+                            .font(.system(.title3, design: .rounded, weight: .semibold))
+                            .monospacedDigit()
+                            .help(ContractCopy.copyMonitorFanControlTemperature.text(for: language))
+                        MonitorTrend(series: [.init(values: temperatureHistory, color: .orange)], scale: .temperature)
+                            .frame(height: 24)
+                            .allowsHitTesting(false)
                     }
-                    temperatureTrend
                 }
                 Spacer(minLength: 0)
-                MonitorDetailRows(details: fanDetails)
-                actionRow
+                HStack(spacing: MacTheme.space3) {
+                    ForEach(reading.units.prefix(3)) { fan in
+                        let label = reading.units.count == 2
+                            ? (fan.index == 0 ? ContractCopy.copyMonitorFanLeft : ContractCopy.copyMonitorFanRight)
+                                .text(for: language)
+                            : String(format: ContractCopy.copyMonitorFanUnit.text(for: language), fan.index + 1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(label).font(.caption).foregroundStyle(.secondary)
+                            Text(MonitorFanFormat.rpm(fan.rpm))
+                                .font(.callout.weight(.medium))
+                                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .help("\(ContractCopy.copyMonitorFanTarget.text(for: language)) \(MonitorFanFormat.targetRPM(fan.targetRPM))")
+                    }
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(ContractCopy.copyMonitorFanA11yOpen.text(for: language))
+        .accessibilityValue(summary)
+        .onKeyPress(.return) {
+            setPopoverPresented(!popoverPresented)
+            return .handled
         }
         .popover(isPresented: $popoverPresented, arrowEdge: .bottom) {
             MonitorFanPopover(
@@ -132,66 +132,6 @@ struct MonitorFanCard: View {
     private func setPopoverPresented(_ presented: Bool) {
         popoverPresented = presented
         popoverCoordinator?.setPresented(presented, id: popoverID)
-    }
-
-    private var temperatureTrend: some View {
-        VStack(alignment: .leading, spacing: MacTheme.space1) {
-            HStack(alignment: .firstTextBaseline, spacing: MacTheme.space1) {
-                Text(ContractCopy.copyMonitorFanControlTemperature.text(for: language))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(MacTheme.textSecondary)
-                Spacer(minLength: 0)
-                Text(MonitorFanFormat.temperature(controlTemperature))
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(MacTheme.textPrimary)
-                    .monospacedDigit()
-            }
-            Text(controlSummaryText)
-                .font(.system(size: 7, weight: .medium))
-                .foregroundStyle(MacTheme.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-            ZStack {
-                if temperatureHistory.filter(\.isFinite).count >= 2 {
-                    MonitorSparkline(
-                        values: temperatureHistory,
-                        accent: MacTheme.errorText,
-                        normalizesToRange: true
-                    )
-                } else {
-                    Text(ContractCopy.copyMonitorPowerHistoryAccumulating.text(for: language))
-                        .font(.system(size: 8, weight: .medium))
-                        .foregroundStyle(MacTheme.textSecondary)
-                }
-            }
-            .frame(height: 38)
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-
-    private var actionRow: some View {
-        Button {
-            setPopoverPresented(!popoverPresented)
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(MonitorCardKind.fan.accent)
-                Text(ContractCopy.copyMonitorFanDetails.text(for: language))
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(MacTheme.textPrimary)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(MonitorCardKind.fan.accent)
-                    .rotationEffect(popoverPresented ? .degrees(90) : .zero)
-            }
-            .contentShape(Rectangle())
-            .padding(.horizontal, 8)
-            .frame(minHeight: 24)
-        }
-        .modifier(MonitorFanGlassButtonStyleModifier(forceOpaque: forceOpaqueSurface))
-        .accessibilityLabel(ContractCopy.copyMonitorFanA11yOpen.text(for: language))
     }
 
 }

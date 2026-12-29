@@ -374,50 +374,61 @@ enum MonitorSnapshotRenderer {
         var history = MonitorHistory()
         var powerHistory = MonitorPowerHistory()
         var snapshot = MonitorSnapshot.empty
-        // 能耗窗口要跨过第一次 10 秒基线，截图才会显示真实的 Top3。
-        for index in 0..<26 {
-            snapshot = await sampler.sample()
-            history.append(snapshot)
-            if let power = snapshot.power {
+        let environment = ProcessInfo.processInfo.environment
+        if let scenario = environment["COVIO_MONITOR_FIXTURE"] {
+            for index in 0..<60 {
+                let t = Double(index)
+                let load = 0.34 + 0.12 * sin(t / 3) + 0.07 * cos(t * 2.5)
+                let gpu = 0.19 + 0.07 * cos(t / 4) + 0.04 * sin(t * 1.8)
+                let activity = 1.2 + sin(t / 2) * cos(t / 3)
+                let power = MonitorSnapshot.Power(
+                    supply: .adapter, hasBattery: true, batteryPercent: 45,
+                    temperatureCelsius: 32 + sin(t / 6), watts: 13 + load * 16,
+                    averageWatts: 18, remainingSeconds: nil, chargePowerWatts: 0,
+                    timeToFullSeconds: nil, batteryHealthPercent: 97,
+                    topApps: [], events: [], batteryDataAvailable: true,
+                    powerDataAvailable: true, energyDataAvailable: true
+                )
+                snapshot = MonitorSnapshot(
+                    cpu: .init(usage: load, perCore: (0..<10).map { load + 0.21 * sin(Double($0)) },
+                               loadAverage: 2.18, coreCount: 10, uptime: 183_220),
+                    gpu: scenario == "missing" ? nil : .init(usage: gpu, memoryUsed: 2.6e9, model: "Apple M1 Max"),
+                    memory: .init(used: (36 + t / 16 + sin(t / 4)) * 1e9, total: 64e9,
+                                  swapUsed: 1.2e9, pressure: scenario == "missing" ? .warning : .normal),
+                    disk: .init(used: 621e9, free: 379e9, total: 1e12,
+                                readRate: 15e6 * activity, writeRate: 3e6 * activity),
+                    network: .init(downloadRate: activity * 4e6, uploadRate: (1.1 + cos(t / 2)) * 0.9e6,
+                                   interfaceName: "en0"),
+                    battery: nil, power: power, display: MonitorDisplayPreviewFixtures.display,
+                    fan: scenario == "missing" ? nil : MonitorFanPreviewFixtures.reading,
+                    thermal: scenario == "missing" ? .serious : .nominal, sampledAt: Date()
+                )
+                history.append(snapshot, fanControlTemperature: 64 + 2 * sin(t / 5) + load * 3)
                 powerHistory.append(power)
             }
-            guard index < 25 else { continue }
-            do {
-                try await Task.sleep(for: .milliseconds(500))
-            } catch {
-                return false
+        } else {
+            for index in 0..<26 {
+                snapshot = await sampler.sample()
+                history.append(snapshot)
+                if let power = snapshot.power { powerHistory.append(power) }
+                if index < 25 {
+                    do { try await Task.sleep(for: .milliseconds(500)) } catch { return false }
+                }
             }
         }
-
-        // ImageRenderer 不能合成 `.glassEffect`。截图时临时换成常规材质，
-        // 布局与内容不变，只替代无法离屏渲染的玻璃层。
-        let previousMode = GlassSurfaceMode.current
-        GlassSurfaceMode.current = .material
-        defer { GlassSurfaceMode.current = previousMode }
-
-        let colorScheme: ColorScheme = ProcessInfo.processInfo.environment["AppleInterfaceStyle"]?
-            .lowercased() == "dark" ? .dark : .light
-        let renderer = ImageRenderer(
-            content: MonitorPreviewRoot(
-                snapshot: snapshot,
-                history: history,
-                powerHistory: powerHistory,
-                runsSampling: false
+        let dark = (environment["COVIO_FORCE_APPEARANCE"] ?? environment["AppleInterfaceStyle"])?.lowercased() == "dark"
+        let model = PowerPreviewModel()
+        model.chargeLimitPercent = 45
+        model.observation.batteryPercent = snapshot.power?.batteryPercent.map { Int32($0) }
+        return await MonitorFanPreviewSnapshot.write(
+            MonitorPreviewRoot(
+                snapshot: snapshot, history: history, powerHistory: powerHistory,
+                runsSampling: false, powerModel: model, language: model.language
             )
-            .environment(\.colorScheme, colorScheme)
+            .environment(\.colorScheme, dark ? .dark : .light),
+            size: CGSize(width: HubMetrics.panelWidth, height: HubMetrics.monitorBodyHeight + 2 * HubMetrics.panelPadding),
+            path: path, dark: dark
         )
-        renderer.scale = 2
-        guard let image = renderer.nsImage,
-              let tiff = image.tiffRepresentation,
-              let bitmap = NSBitmapImageRep(data: tiff),
-              let png = bitmap.representation(using: .png, properties: [:])
-        else { return false }
-        do {
-            try png.write(to: URL(fileURLWithPath: path), options: .atomic)
-            return true
-        } catch {
-            return false
-        }
     }
 }
 
@@ -830,7 +841,7 @@ enum MonitorFanPreviewSnapshot {
         defer { GlassSurfaceMode.current = previousMode }
 
         let host = NSHostingView(
-            rootView: content.environment(\.monitorFanForceOpaqueSurface, true)
+            rootView: content
         )
         host.frame = NSRect(origin: .zero, size: size)
         host.wantsLayer = true
@@ -929,7 +940,7 @@ enum MonitorFanCardRenderer {
         return await MonitorFanPreviewSnapshot.write(
             MonitorFanCardPreviewRoot()
                 .environment(\.colorScheme, dark ? .dark : .light),
-            size: CGSize(width: 344, height: 284),
+            size: CGSize(width: 344, height: HubMetrics.monitorCardHeight + 48),
             path: path,
             dark: dark
         )

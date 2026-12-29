@@ -7,52 +7,6 @@ enum MonitorFanPresetStyle {
     }
 }
 
-private struct MonitorFanForceOpaqueSurfaceKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    var monitorFanForceOpaqueSurface: Bool {
-        get { self[MonitorFanForceOpaqueSurfaceKey.self] }
-        set { self[MonitorFanForceOpaqueSurfaceKey.self] = newValue }
-    }
-}
-
-enum MonitorFanGlassButtonShape {
-    case capsule
-    case circle
-
-    var borderShape: ButtonBorderShape {
-        switch self {
-        case .circle: .circle
-        case .capsule: .capsule
-        }
-    }
-}
-
-struct MonitorFanGlassButtonStyleModifier: ViewModifier {
-    var shape: MonitorFanGlassButtonShape = .capsule
-    let forceOpaque: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if forceOpaque {
-            content
-                .buttonStyle(.plain)
-                .background(MacTheme.elevated.opacity(0.82), in: Capsule())
-                .overlay {
-                    Capsule()
-                        .strokeBorder(MacTheme.divider.opacity(0.55), lineWidth: 0.75)
-                }
-        } else {
-            content
-                .buttonStyle(.glass)
-                .buttonBorderShape(shape.borderShape)
-                .controlSize(.small)
-        }
-    }
-}
-
 /// 所有风扇共享的温度到风量曲线编辑器。
 ///
 /// 拖动只更新本地草稿。松手时一次提交，避免连续写配置打断手势。
