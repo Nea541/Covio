@@ -3940,12 +3940,12 @@
   },
   "copy": {
     "copy/app/name": {
-      "en": "Covio",
-      "zh-Hans": "Covio"
+      "en": "Perch",
+      "zh-Hans": "Perch"
     },
     "copy/app/tagline": {
-      "en": "Keep your Mac awake when it matters.",
-      "zh-Hans": "在需要时保持 Mac 唤醒。"
+      "en": "Everything within reach.",
+      "zh-Hans": "一切，触手可及。"
     },
     "copy/battery/capacity-threshold": {
       "en": "Capacity threshold",
@@ -4064,8 +4064,8 @@
       "zh-Hans": "辅助功能权限"
     },
     "copy/clipboard/settings/accessibility-fallback": {
-      "en": "Copying still works. Without this permission Covio cannot press ⌘V for you.",
-      "zh-Hans": "复制仍然可用。没有这个权限时 Covio 不能替你按 ⌘V。"
+      "en": "Copying still works. Without this permission Perch cannot press ⌘V for you.",
+      "zh-Hans": "复制仍然可用。没有这个权限时 Perch 不能替你按 ⌘V。"
     },
     "copy/clipboard/settings/capture-hot-key": {
       "en": "Capture selection",
@@ -4184,32 +4184,32 @@
       "zh-Hans": "工具栏"
     },
     "copy/dialog/helper-install/body": {
-      "en": "Covio needs system support for privileged controls.",
-      "zh-Hans": "Covio 需要系统支持来完成特权控制。"
+      "en": "Perch needs system support for privileged controls.",
+      "zh-Hans": "Perch 需要系统支持来完成特权控制。"
     },
     "copy/dialog/helper-install/title": {
-      "en": "Repair Covio support",
-      "zh-Hans": "修复 Covio 支持"
+      "en": "Repair Perch support",
+      "zh-Hans": "修复 Perch 支持"
     },
     "copy/dialog/helper-unavailable/body": {
-      "en": "Covio system support is unavailable. Reinstall Covio and try again.",
-      "zh-Hans": "Covio 系统支持暂不可用。请重新安装 Covio 后重试。"
+      "en": "Perch system support is unavailable. Reinstall Perch and try again.",
+      "zh-Hans": "Perch 系统支持暂不可用。请重新安装 Perch 后重试。"
     },
     "copy/dialog/helper-unavailable/title": {
-      "en": "Covio support unavailable",
-      "zh-Hans": "Covio 支持不可用"
+      "en": "Perch support unavailable",
+      "zh-Hans": "Perch 支持不可用"
     },
     "copy/dialog/reset/body": {
-      "en": "This action removes all local Covio settings.",
-      "zh-Hans": "此操作会删除全部本地 Covio 设置。"
+      "en": "This action removes all local Perch settings.",
+      "zh-Hans": "此操作会删除全部本地 Perch 设置。"
     },
     "copy/dialog/reset/title": {
       "en": "Clear configuration?",
       "zh-Hans": "清除配置？"
     },
     "copy/dialog/update/body": {
-      "en": "A new Covio version is ready.",
-      "zh-Hans": "新的 Covio 版本已就绪。"
+      "en": "A new Perch version is ready.",
+      "zh-Hans": "新的 Perch 版本已就绪。"
     },
     "copy/dialog/update/title": {
       "en": "Update available",
@@ -4268,8 +4268,8 @@
       "zh-Hans": "需要修复更新器"
     },
     "copy/general/update/restart": {
-      "en": "Restart Covio",
-      "zh-Hans": "重启 Covio"
+      "en": "Restart Perch",
+      "zh-Hans": "重启 Perch"
     },
     "copy/general/update/restart-required": {
       "en": "Restart required",
@@ -4280,8 +4280,8 @@
       "zh-Hans": "更新状态"
     },
     "copy/general/update/unavailable": {
-      "en": "Updater is unavailable. Install or repair the current Covio package.",
-      "zh-Hans": "更新器不可用。请安装或修复当前 Covio 安装包。"
+      "en": "Updater is unavailable. Install or repair the current Perch package.",
+      "zh-Hans": "更新器不可用。请安装或修复当前 Perch 安装包。"
     },
     "copy/general/darkwake/last": {
       "en": "Last activity",
@@ -4640,8 +4640,8 @@
       "zh-Hans": "自建工作区，只有组件网格。"
     },
     "copy/hub/update/up-to-date": {
-      "en": "Covio is up to date.",
-      "zh-Hans": "Covio 已是最新版本。"
+      "en": "Perch is up to date.",
+      "zh-Hans": "Perch 已是最新版本。"
     },
     "copy/monitor/fan/title": {
       "en": "Fan",
@@ -4768,8 +4768,8 @@
       "zh-Hans": "复制插电曲线到电池"
     },
     "copy/monitor/fan/battery-curve-fallback": {
-      "en": "Battery curve is empty. Covio uses the plugged-in curve.",
-      "zh-Hans": "电池曲线为空。Covio 使用插电曲线。"
+      "en": "Battery curve is empty. Perch uses the plugged-in curve.",
+      "zh-Hans": "电池曲线为空。Perch 使用插电曲线。"
     },
     "copy/monitor/fan/clear-battery-curve": {
       "en": "Clear battery curve",
@@ -4816,16 +4816,16 @@
       "zh-Hans": "系统控制"
     },
     "copy/monitor/fan/system-control-body": {
-      "en": "Choose Quiet, Compile, Sustained, or Custom to let Covio take control.",
-      "zh-Hans": "选择安静、编译、持续或自定义策略后，Covio 会接管。"
+      "en": "Choose Quiet, Compile, Sustained, or Custom to let Perch take control.",
+      "zh-Hans": "选择安静、编译、持续或自定义策略后，Perch 会接管。"
     },
     "copy/monitor/fan/system-control-title": {
       "en": "macOS is controlling the fans",
       "zh-Hans": "macOS 正在控制风扇"
     },
     "copy/monitor/fan/owned": {
-      "en": "Covio control",
-      "zh-Hans": "Covio 已接管"
+      "en": "Perch control",
+      "zh-Hans": "Perch 已接管"
     },
     "copy/monitor/fan/applying": {
       "en": "Applying",
@@ -4848,8 +4848,8 @@
       "zh-Hans": "启用风扇控制"
     },
     "copy/monitor/fan/auto-curve": {
-      "en": "Covio curve",
-      "zh-Hans": "Covio 曲线"
+      "en": "Perch curve",
+      "zh-Hans": "Perch 曲线"
     },
     "copy/monitor/fan/system-auto": {
       "en": "System automatic",
@@ -4988,16 +4988,16 @@
       "zh-Hans": "恢复系统控制"
     },
     "copy/monitor/fan/install-helper": {
-      "en": "Restore Covio support",
-      "zh-Hans": "恢复 Covio 支持"
+      "en": "Restore Perch support",
+      "zh-Hans": "恢复 Perch 支持"
     },
     "copy/monitor/fan/helper-required": {
-      "en": "Fan control requires Covio system support.",
-      "zh-Hans": "风扇控制需要 Covio 系统支持。"
+      "en": "Fan control requires Perch system support.",
+      "zh-Hans": "风扇控制需要 Perch 系统支持。"
     },
     "copy/monitor/fan/helper-unavailable": {
-      "en": "Covio system support is unavailable. Fan readings remain available.",
-      "zh-Hans": "Covio 系统支持暂不可用。风扇读数仍可使用。"
+      "en": "Perch system support is unavailable. Fan readings remain available.",
+      "zh-Hans": "Perch 系统支持暂不可用。风扇读数仍可使用。"
     },
     "copy/monitor/fan/actual": {
       "en": "Actual",
@@ -5008,8 +5008,8 @@
       "zh-Hans": "目标"
     },
     "copy/monitor/fan/takeover-body": {
-      "en": "Covio is controlling the fans. Writing fan speed changes hardware behavior. System control resumes after Covio quits, crashes, or the lease expires.",
-      "zh-Hans": "Covio 正在控制风扇。写入转速会改变硬件行为。退出、崩溃或租约过期后，系统会恢复控制。"
+      "en": "Perch is controlling the fans. Writing fan speed changes hardware behavior. System control resumes after Perch quits, crashes, or the lease expires.",
+      "zh-Hans": "Perch 正在控制风扇。写入转速会改变硬件行为。退出、崩溃或租约过期后，系统会恢复控制。"
     },
     "copy/monitor/fan/takeover-title": {
       "en": "System fan control is paused",
@@ -5136,8 +5136,8 @@
       "zh-Hans": "合盖时保持系统运行"
     },
     "copy/monitor/display/keep-awake-hint": {
-      "en": "Uses Covio system support and the Power safety guards.",
-      "zh-Hans": "使用 Covio 系统支持和 Power 安全护栏。"
+      "en": "Uses Perch system support and the Power safety guards.",
+      "zh-Hans": "使用 Perch 系统支持和 Power 安全护栏。"
     },
     "copy/monitor/display/mode": {
       "en": "Screen when lid closes",
@@ -5544,8 +5544,8 @@
       "zh-Hans": "生成时间"
     },
     "copy/monitor/report/no-data-hint": {
-      "en": "Keep Covio running to collect history.",
-      "zh-Hans": "保持 Covio 运行，才能积累历史。"
+      "en": "Keep Perch running to collect history.",
+      "zh-Hans": "保持 Perch 运行，才能积累历史。"
     },
     "copy/monitor/report/system/start": {
       "en": "Start",
@@ -5708,8 +5708,8 @@
       "zh-Hans": "闲置"
     },
     "copy/nav/quit": {
-      "en": "Quit Covio",
-      "zh-Hans": "退出 Covio"
+      "en": "Quit Perch",
+      "zh-Hans": "退出 Perch"
     },
     "copy/nav/rail-label": {
       "en": "Hub tab bar",
@@ -5812,16 +5812,16 @@
       "zh-Hans": "立即睡眠"
     },
     "copy/overview/helper/install": {
-      "en": "Restore Covio support",
-      "zh-Hans": "恢复 Covio 支持"
+      "en": "Restore Perch support",
+      "zh-Hans": "恢复 Perch 支持"
     },
     "copy/overview/helper/installed": {
-      "en": "Covio support is ready",
-      "zh-Hans": "Covio 支持已就绪"
+      "en": "Perch support is ready",
+      "zh-Hans": "Perch 支持已就绪"
     },
     "copy/overview/helper/missing": {
-      "en": "Covio support is unavailable",
-      "zh-Hans": "Covio 支持不可用"
+      "en": "Perch support is unavailable",
+      "zh-Hans": "Perch 支持不可用"
     },
     "copy/overview/helper/version": {
       "en": "Version",
@@ -5968,8 +5968,8 @@
       "zh-Hans": "03 · Overview - 需要检查"
     },
     "copy/page/overview/summary": {
-      "en": "Manage sleep rules and Covio status.",
-      "zh-Hans": "管理睡眠规则和 Covio 状态。"
+      "en": "Manage sleep rules and Perch status.",
+      "zh-Hans": "管理睡眠规则和 Perch 状态。"
     },
     "copy/page/overview/title": {
       "en": "Overview",
@@ -6092,59 +6092,59 @@
       "zh-Hans": "电池正在充电。"
     },
     "copy/status-item/default": {
-      "en": "Covio is available.",
-      "zh-Hans": "Covio 可用。"
+      "en": "Perch is available.",
+      "zh-Hans": "Perch 可用。"
     },
     "copy/status-item/disabled": {
-      "en": "Covio is paused.",
-      "zh-Hans": "Covio 已暂停。"
+      "en": "Perch is paused.",
+      "zh-Hans": "Perch 已暂停。"
     },
     "copy/status-item/helper-error": {
-      "en": "Covio system support needs attention.",
-      "zh-Hans": "Covio 系统支持需要处理。"
+      "en": "Perch system support needs attention.",
+      "zh-Hans": "Perch 系统支持需要处理。"
     },
     "copy/status-item/helper-identity-mismatch": {
-      "en": "Covio components are out of sync.",
-      "zh-Hans": "Covio 组件版本不一致。"
+      "en": "Perch components are out of sync.",
+      "zh-Hans": "Perch 组件版本不一致。"
     },
     "copy/status-item/helper-outdated": {
-      "en": "Covio needs an update.",
-      "zh-Hans": "Covio 需要更新。"
+      "en": "Perch needs an update.",
+      "zh-Hans": "Perch 需要更新。"
     },
     "copy/status-item/helper-safe-mode": {
-      "en": "Privileged controls are disabled until Covio support is restored.",
-      "zh-Hans": "恢复 Covio 支持前，特权控制保持禁用。"
+      "en": "Privileged controls are disabled until Perch support is restored.",
+      "zh-Hans": "恢复 Perch 支持前，特权控制保持禁用。"
     },
     "copy/status-item/helper-untrusted": {
-      "en": "Covio cannot verify its system support.",
-      "zh-Hans": "Covio 无法验证系统支持。"
+      "en": "Perch cannot verify its system support.",
+      "zh-Hans": "Perch 无法验证系统支持。"
     },
     "copy/helper/service/enabled": {
       "en": "Managed by macOS",
       "zh-Hans": "由 macOS 管理"
     },
     "copy/helper/service/error": {
-      "en": "Covio system support needs attention",
-      "zh-Hans": "Covio 系统支持需要处理"
+      "en": "Perch system support needs attention",
+      "zh-Hans": "Perch 系统支持需要处理"
     },
     "copy/helper/service/legacy": {
-      "en": "Covio support needs migration",
-      "zh-Hans": "Covio 支持需要迁移"
+      "en": "Perch support needs migration",
+      "zh-Hans": "Perch 支持需要迁移"
     },
     "copy/helper/service/not-found": {
-      "en": "Bundled Covio support is missing",
-      "zh-Hans": "应用内的 Covio 支持缺失"
+      "en": "Bundled Perch support is missing",
+      "zh-Hans": "应用内的 Perch 支持缺失"
     },
     "copy/helper/service/not-registered": {
-      "en": "Covio support is not registered",
-      "zh-Hans": "Covio 支持未注册"
+      "en": "Perch support is not registered",
+      "zh-Hans": "Perch 支持未注册"
     },
     "copy/helper/service/requires-approval": {
-      "en": "Approve Covio support in System Settings",
-      "zh-Hans": "请在系统设置中批准 Covio 支持"
+      "en": "Approve Perch support in System Settings",
+      "zh-Hans": "请在系统设置中批准 Perch 支持"
     },
     "copy/helper/service/unsupported": {
-      "en": "Covio support is unavailable on this macOS",
+      "en": "Perch support is unavailable on this macOS",
       "zh-Hans": "当前 macOS 不支持所需系统能力"
     },
     "copy/status-item/idle-prevented": {
@@ -6312,8 +6312,8 @@
       "zh-Hans": "关闭显示器"
     },
     "copy/tray/action/quit": {
-      "en": "Quit Covio",
-      "zh-Hans": "退出 Covio"
+      "en": "Quit Perch",
+      "zh-Hans": "退出 Perch"
     },
     "copy/tray/action/settings": {
       "en": "Settings…",
@@ -6352,8 +6352,8 @@
       "zh-Hans": "电量低"
     },
     "copy/tray/tooltip/normal": {
-      "en": "Covio status",
-      "zh-Hans": "Covio 状态"
+      "en": "Perch status",
+      "zh-Hans": "Perch 状态"
     },
     "copy/hub/power/segment/overview": {
       "en": "Overview",
@@ -6416,8 +6416,8 @@
       "zh-Hans": "管理开盖睡眠和安全护栏。关闭后会释放全部规则和会话。"
     },
     "copy/power/error/lid-not-applied": {
-      "en": "Covio did not apply closed-lid protection. Check system support and try again.",
-      "zh-Hans": "Covio 没有应用合盖保护。检查系统支持后重试。"
+      "en": "Perch did not apply closed-lid protection. Check system support and try again.",
+      "zh-Hans": "Perch 没有应用合盖保护。检查系统支持后重试。"
     },
     "copy/power/error/master-off": {
       "en": "Turn on Sleep Protection before starting a session.",
@@ -6428,12 +6428,12 @@
       "zh-Hans": "适配器"
     },
     "copy/power/status/helper": {
-      "en": "Covio support",
-      "zh-Hans": "Covio 支持"
+      "en": "Perch support",
+      "zh-Hans": "Perch 支持"
     },
     "copy/power/status/helper-hint": {
-      "en": "Covio applies privileged system changes.",
-      "zh-Hans": "Covio 负责应用特权系统更改。"
+      "en": "Perch applies privileged system changes.",
+      "zh-Hans": "Perch 负责应用特权系统更改。"
     },
     "copy/power/status/low-power-mode": {
       "en": "Low Power Mode",
@@ -6492,8 +6492,8 @@
       "zh-Hans": "合盖关屏"
     },
     "copy/power/session/lid-display-off-hint": {
-      "en": "The Mac stays awake. Covio turns the display off after the lid closes.",
-      "zh-Hans": "Mac 保持运行，Covio 在合盖后关闭屏幕。"
+      "en": "The Mac stays awake. Perch turns the display off after the lid closes.",
+      "zh-Hans": "Mac 保持运行，Perch 在合盖后关闭屏幕。"
     },
     "copy/power/session/lid-zero-brightness": {
       "en": "Closed lid, black screen (display active)",
@@ -6572,8 +6572,8 @@
       "zh-Hans": "允许合盖保持唤醒"
     },
     "copy/power/rules/lid-hint": {
-      "en": "Requires Covio system support and a successful safety check.",
-      "zh-Hans": "需要 Covio 系统支持和安全检查通过。"
+      "en": "Requires Perch system support and a successful safety check.",
+      "zh-Hans": "需要 Perch 系统支持和安全检查通过。"
     },
     "copy/power/rules/closed-lid-zero-brightness": {
       "en": "Experimental closed-lid black screen",
@@ -6588,8 +6588,8 @@
       "zh-Hans": "当前 macOS 版本或硬件不支持。"
     },
     "copy/power/rules/closed-lid-zero-brightness-failed": {
-      "en": "Zero brightness failed. Covio restored the original brightness when possible and fell back to the public screen-off path.",
-      "zh-Hans": "零亮度设置失败。Covio 已尽力恢复原亮度，并回退到公开关屏路径。"
+      "en": "Zero brightness failed. Perch restored the original brightness when possible and fell back to the public screen-off path.",
+      "zh-Hans": "零亮度设置失败。Perch 已尽力恢复原亮度，并回退到公开关屏路径。"
     },
     "copy/power/rules/external-display": {
       "en": "Pause lid hold with external display",
@@ -6668,12 +6668,12 @@
       "zh-Hans": "最近没有事件"
     },
     "copy/power/alert/helper-missing": {
-      "en": "Covio system support is unavailable. Reinstall Covio before using closed-lid hold.",
-      "zh-Hans": "Covio 系统支持暂不可用。重新安装 Covio 后可使用合盖保持唤醒。"
+      "en": "Perch system support is unavailable. Reinstall Perch before using closed-lid hold.",
+      "zh-Hans": "Perch 系统支持暂不可用。重新安装 Perch 后可使用合盖保持唤醒。"
     },
     "copy/power/alert/external-conflict": {
-      "en": "Another app changed the sleep setting. Covio will not clear it.",
-      "zh-Hans": "其他应用修改了睡眠设置。Covio 不会清除该设置。"
+      "en": "Another app changed the sleep setting. Perch will not clear it.",
+      "zh-Hans": "其他应用修改了睡眠设置。Perch 不会清除该设置。"
     },
     "copy/power/alert/thermal": {
       "en": "The heat guard will release every hold.",
@@ -6740,8 +6740,8 @@
       "zh-Hans": "本地 Agent 无法完成此请求。"
     },
     "copy/agent/name": {
-      "en": "Covio Agent",
-      "zh-Hans": "Covio Agent"
+      "en": "Perch Agent",
+      "zh-Hans": "Perch Agent"
     },
     "copy/agent/offline": {
       "en": "Local only",
@@ -7076,8 +7076,8 @@
       "zh-Hans": "充电上限未生效"
     },
     "copy/monitor/power/charge-limit/helper-required": {
-      "en": "Charge limit requires Covio system support.",
-      "zh-Hans": "充电上限需要 Covio 系统支持。"
+      "en": "Charge limit requires Perch system support.",
+      "zh-Hans": "充电上限需要 Perch 系统支持。"
     },
     "copy/monitor/power/charge-limit/restore": {
       "en": "Restore system default",
@@ -7340,8 +7340,8 @@
       "zh-Hans": "需要 AI 模型"
     },
     "copy/model-setup/summary": {
-      "en": "Covio downloads the model after your confirmation. The model runs only on this Mac.",
-      "zh-Hans": "确认后 Covio 下载模型。模型只在这台 Mac 上运行。"
+      "en": "Perch downloads the model after your confirmation. The model runs only on this Mac.",
+      "zh-Hans": "确认后 Perch 下载模型。模型只在这台 Mac 上运行。"
     },
     "copy/model-setup/network": {
       "en": "First download requires an internet connection. After setup, AI works offline.",
@@ -7460,8 +7460,8 @@
       "zh-Hans": "外部 Agent"
     },
     "copy/general/external-agent/summary": {
-      "en": "Allow local agents to use Covio services through an authenticated MCP endpoint.",
-      "zh-Hans": "允许本地 Agent 通过带认证的 MCP endpoint 使用 Covio 服务。"
+      "en": "Allow local agents to use Perch services through an authenticated MCP endpoint.",
+      "zh-Hans": "允许本地 Agent 通过带认证的 MCP endpoint 使用 Perch 服务。"
     },
     "copy/general/external-agent/enabled": {
       "en": "Enable local MCP service",
@@ -7664,8 +7664,8 @@
       "zh-Hans": "传输"
     },
     "copy/device-transfer/receive-detail": {
-      "en": "Covio can receive while this app is open.",
-      "zh-Hans": "Covio 打开时可以接收文件。"
+      "en": "Perch can receive while this app is open.",
+      "zh-Hans": "Perch 打开时可以接收文件。"
     },
     "copy/device-transfer/start-listening": {
       "en": "Start listening",
@@ -7848,8 +7848,8 @@
       "zh-Hans": "保存的续传点无效。请重新开始传输。"
     },
     "copy/device-transfer/error/background-paused": {
-      "en": "Covio paused the transfer in the background.",
-      "zh-Hans": "Covio 在后台暂停了传输。"
+      "en": "Perch paused the transfer in the background.",
+      "zh-Hans": "Perch 在后台暂停了传输。"
     },
     "copy/device-transfer/error/transfer-failed": {
       "en": "The transfer failed.",
@@ -7888,8 +7888,8 @@
       "zh-Hans": "工作台"
     },
     "copy/settings/page/workbench/summary": {
-      "en": "Control Covio and Workbench triggers.",
-      "zh-Hans": "管理 Covio 总开关和工作台触发方式。"
+      "en": "Control Perch and Workbench triggers.",
+      "zh-Hans": "管理 Perch 总开关和工作台触发方式。"
     },
     "copy/settings/page/clipboard/title": {
       "en": "Clipboard",

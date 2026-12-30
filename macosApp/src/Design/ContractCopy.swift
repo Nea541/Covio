@@ -45,7 +45,7 @@ enum ContractCopy {
     /// `copy/agent/history/clear-title`
     static let copyAgentHistoryClearTitle = LocalizedCopy(key: "copy/agent/history/clear-title", en: "Clear all local Agent history?", zhHans: "清除全部本地 Agent 历史？")
     /// `copy/agent/name`
-    static let copyAgentName = LocalizedCopy(key: "copy/agent/name", en: "Covio Agent", zhHans: "Covio Agent")
+    static let copyAgentName = LocalizedCopy(key: "copy/agent/name", en: "Perch Agent", zhHans: "Perch Agent")
     /// `copy/agent/offline`
     static let copyAgentOffline = LocalizedCopy(key: "copy/agent/offline", en: "Local only", zhHans: "仅本地")
     /// `copy/agent/placeholder`
@@ -63,9 +63,9 @@ enum ContractCopy {
     /// `copy/agent/you`
     static let copyAgentYou = LocalizedCopy(key: "copy/agent/you", en: "You", zhHans: "你")
     /// `copy/app/name`
-    static let copyAppName = LocalizedCopy(key: "copy/app/name", en: "Covio", zhHans: "Covio")
+    static let copyAppName = LocalizedCopy(key: "copy/app/name", en: "Perch", zhHans: "Perch")
     /// `copy/app/tagline`
-    static let copyAppTagline = LocalizedCopy(key: "copy/app/tagline", en: "Keep your Mac awake when it matters.", zhHans: "在需要时保持 Mac 唤醒。")
+    static let copyAppTagline = LocalizedCopy(key: "copy/app/tagline", en: "Everything within reach.", zhHans: "一切，触手可及。")
     /// `copy/auto-naming/action/apply`
     static let copyAutoNamingActionApply = LocalizedCopy(key: "copy/auto-naming/action/apply", en: "Rename Selected", zhHans: "重命名所选")
     /// `copy/auto-naming/action/auto-name`
@@ -195,7 +195,7 @@ enum ContractCopy {
     /// `copy/clipboard/settings/accessibility`
     static let copyClipboardSettingsAccessibility = LocalizedCopy(key: "copy/clipboard/settings/accessibility", en: "Accessibility permission", zhHans: "辅助功能权限")
     /// `copy/clipboard/settings/accessibility-fallback`
-    static let copyClipboardSettingsAccessibilityFallback = LocalizedCopy(key: "copy/clipboard/settings/accessibility-fallback", en: "Copying still works. Without this permission Covio cannot press ⌘V for you.", zhHans: "复制仍然可用。没有这个权限时 Covio 不能替你按 ⌘V。")
+    static let copyClipboardSettingsAccessibilityFallback = LocalizedCopy(key: "copy/clipboard/settings/accessibility-fallback", en: "Copying still works. Without this permission Perch cannot press ⌘V for you.", zhHans: "复制仍然可用。没有这个权限时 Perch 不能替你按 ⌘V。")
     /// `copy/clipboard/settings/capture-hot-key`
     static let copyClipboardSettingsCaptureHotKey = LocalizedCopy(key: "copy/clipboard/settings/capture-hot-key", en: "Capture selection", zhHans: "抓取选中内容")
     /// `copy/clipboard/settings/enabled`
@@ -283,7 +283,7 @@ enum ContractCopy {
     /// `copy/device-transfer/dismiss`
     static let copyDeviceTransferDismiss = LocalizedCopy(key: "copy/device-transfer/dismiss", en: "Dismiss", zhHans: "关闭")
     /// `copy/device-transfer/error/background-paused`
-    static let copyDeviceTransferErrorBackgroundPaused = LocalizedCopy(key: "copy/device-transfer/error/background-paused", en: "Covio paused the transfer in the background.", zhHans: "Covio 在后台暂停了传输。")
+    static let copyDeviceTransferErrorBackgroundPaused = LocalizedCopy(key: "copy/device-transfer/error/background-paused", en: "Perch paused the transfer in the background.", zhHans: "Perch 在后台暂停了传输。")
     /// `copy/device-transfer/error/hash-mismatch`
     static let copyDeviceTransferErrorHashMismatch = LocalizedCopy(key: "copy/device-transfer/error/hash-mismatch", en: "The received data failed verification.", zhHans: "接收的数据未通过校验。")
     /// `copy/device-transfer/error/network-unavailable`
@@ -343,7 +343,7 @@ enum ContractCopy {
     /// `copy/device-transfer/receive`
     static let copyDeviceTransferReceive = LocalizedCopy(key: "copy/device-transfer/receive", en: "Receive", zhHans: "接收")
     /// `copy/device-transfer/receive-detail`
-    static let copyDeviceTransferReceiveDetail = LocalizedCopy(key: "copy/device-transfer/receive-detail", en: "Covio can receive while this app is open.", zhHans: "Covio 打开时可以接收文件。")
+    static let copyDeviceTransferReceiveDetail = LocalizedCopy(key: "copy/device-transfer/receive-detail", en: "Perch can receive while this app is open.", zhHans: "Perch 打开时可以接收文件。")
     /// `copy/device-transfer/refresh`
     static let copyDeviceTransferRefresh = LocalizedCopy(key: "copy/device-transfer/refresh", en: "Refresh", zhHans: "刷新")
     /// `copy/device-transfer/response-payload`
@@ -417,19 +417,19 @@ enum ContractCopy {
     /// `copy/device-transfer/version`
     static let copyDeviceTransferVersion = LocalizedCopy(key: "copy/device-transfer/version", en: "Version", zhHans: "版本")
     /// `copy/dialog/helper-install/body`
-    static let copyDialogHelperInstallBody = LocalizedCopy(key: "copy/dialog/helper-install/body", en: "Covio needs system support for privileged controls.", zhHans: "Covio 需要系统支持来完成特权控制。")
+    static let copyDialogHelperInstallBody = LocalizedCopy(key: "copy/dialog/helper-install/body", en: "Perch needs system support for privileged controls.", zhHans: "Perch 需要系统支持来完成特权控制。")
     /// `copy/dialog/helper-install/title`
-    static let copyDialogHelperInstallTitle = LocalizedCopy(key: "copy/dialog/helper-install/title", en: "Repair Covio support", zhHans: "修复 Covio 支持")
+    static let copyDialogHelperInstallTitle = LocalizedCopy(key: "copy/dialog/helper-install/title", en: "Repair Perch support", zhHans: "修复 Perch 支持")
     /// `copy/dialog/helper-unavailable/body`
-    static let copyDialogHelperUnavailableBody = LocalizedCopy(key: "copy/dialog/helper-unavailable/body", en: "Covio system support is unavailable. Reinstall Covio and try again.", zhHans: "Covio 系统支持暂不可用。请重新安装 Covio 后重试。")
+    static let copyDialogHelperUnavailableBody = LocalizedCopy(key: "copy/dialog/helper-unavailable/body", en: "Perch system support is unavailable. Reinstall Perch and try again.", zhHans: "Perch 系统支持暂不可用。请重新安装 Perch 后重试。")
     /// `copy/dialog/helper-unavailable/title`
-    static let copyDialogHelperUnavailableTitle = LocalizedCopy(key: "copy/dialog/helper-unavailable/title", en: "Covio support unavailable", zhHans: "Covio 支持不可用")
+    static let copyDialogHelperUnavailableTitle = LocalizedCopy(key: "copy/dialog/helper-unavailable/title", en: "Perch support unavailable", zhHans: "Perch 支持不可用")
     /// `copy/dialog/reset/body`
-    static let copyDialogResetBody = LocalizedCopy(key: "copy/dialog/reset/body", en: "This action removes all local Covio settings.", zhHans: "此操作会删除全部本地 Covio 设置。")
+    static let copyDialogResetBody = LocalizedCopy(key: "copy/dialog/reset/body", en: "This action removes all local Perch settings.", zhHans: "此操作会删除全部本地 Perch 设置。")
     /// `copy/dialog/reset/title`
     static let copyDialogResetTitle = LocalizedCopy(key: "copy/dialog/reset/title", en: "Clear configuration?", zhHans: "清除配置？")
     /// `copy/dialog/update/body`
-    static let copyDialogUpdateBody = LocalizedCopy(key: "copy/dialog/update/body", en: "A new Covio version is ready.", zhHans: "新的 Covio 版本已就绪。")
+    static let copyDialogUpdateBody = LocalizedCopy(key: "copy/dialog/update/body", en: "A new Perch version is ready.", zhHans: "新的 Perch 版本已就绪。")
     /// `copy/dialog/update/title`
     static let copyDialogUpdateTitle = LocalizedCopy(key: "copy/dialog/update/title", en: "Update available", zhHans: "有可用更新")
     /// `copy/general/check-updates`
@@ -453,7 +453,7 @@ enum ContractCopy {
     /// `copy/general/external-agent/starting`
     static let copyGeneralExternalAgentStarting = LocalizedCopy(key: "copy/general/external-agent/starting", en: "Starting…", zhHans: "正在启动…")
     /// `copy/general/external-agent/summary`
-    static let copyGeneralExternalAgentSummary = LocalizedCopy(key: "copy/general/external-agent/summary", en: "Allow local agents to use Covio services through an authenticated MCP endpoint.", zhHans: "允许本地 Agent 通过带认证的 MCP endpoint 使用 Covio 服务。")
+    static let copyGeneralExternalAgentSummary = LocalizedCopy(key: "copy/general/external-agent/summary", en: "Allow local agents to use Perch services through an authenticated MCP endpoint.", zhHans: "允许本地 Agent 通过带认证的 MCP endpoint 使用 Perch 服务。")
     /// `copy/general/external-agent/title`
     static let copyGeneralExternalAgentTitle = LocalizedCopy(key: "copy/general/external-agent/title", en: "External Agent", zhHans: "外部 Agent")
     /// `copy/general/external-agent/unavailable`
@@ -549,13 +549,13 @@ enum ContractCopy {
     /// `copy/general/update/repair-required`
     static let copyGeneralUpdateRepairRequired = LocalizedCopy(key: "copy/general/update/repair-required", en: "Updater repair required", zhHans: "需要修复更新器")
     /// `copy/general/update/restart`
-    static let copyGeneralUpdateRestart = LocalizedCopy(key: "copy/general/update/restart", en: "Restart Covio", zhHans: "重启 Covio")
+    static let copyGeneralUpdateRestart = LocalizedCopy(key: "copy/general/update/restart", en: "Restart Perch", zhHans: "重启 Perch")
     /// `copy/general/update/restart-required`
     static let copyGeneralUpdateRestartRequired = LocalizedCopy(key: "copy/general/update/restart-required", en: "Restart required", zhHans: "需要重启")
     /// `copy/general/update/status`
     static let copyGeneralUpdateStatus = LocalizedCopy(key: "copy/general/update/status", en: "Update status", zhHans: "更新状态")
     /// `copy/general/update/unavailable`
-    static let copyGeneralUpdateUnavailable = LocalizedCopy(key: "copy/general/update/unavailable", en: "Updater is unavailable. Install or repair the current Covio package.", zhHans: "更新器不可用。请安装或修复当前 Covio 安装包。")
+    static let copyGeneralUpdateUnavailable = LocalizedCopy(key: "copy/general/update/unavailable", en: "Updater is unavailable. Install or repair the current Perch package.", zhHans: "更新器不可用。请安装或修复当前 Perch 安装包。")
     /// `copy/general/update/unavailable-state`
     static let copyGeneralUpdateUnavailableState = LocalizedCopy(key: "copy/general/update/unavailable-state", en: "Unavailable", zhHans: "不可用")
     /// `copy/general/version/build`
@@ -573,17 +573,17 @@ enum ContractCopy {
     /// `copy/helper/service/enabled`
     static let copyHelperServiceEnabled = LocalizedCopy(key: "copy/helper/service/enabled", en: "Managed by macOS", zhHans: "由 macOS 管理")
     /// `copy/helper/service/error`
-    static let copyHelperServiceError = LocalizedCopy(key: "copy/helper/service/error", en: "Covio system support needs attention", zhHans: "Covio 系统支持需要处理")
+    static let copyHelperServiceError = LocalizedCopy(key: "copy/helper/service/error", en: "Perch system support needs attention", zhHans: "Perch 系统支持需要处理")
     /// `copy/helper/service/legacy`
-    static let copyHelperServiceLegacy = LocalizedCopy(key: "copy/helper/service/legacy", en: "Covio support needs migration", zhHans: "Covio 支持需要迁移")
+    static let copyHelperServiceLegacy = LocalizedCopy(key: "copy/helper/service/legacy", en: "Perch support needs migration", zhHans: "Perch 支持需要迁移")
     /// `copy/helper/service/not-found`
-    static let copyHelperServiceNotFound = LocalizedCopy(key: "copy/helper/service/not-found", en: "Bundled Covio support is missing", zhHans: "应用内的 Covio 支持缺失")
+    static let copyHelperServiceNotFound = LocalizedCopy(key: "copy/helper/service/not-found", en: "Bundled Perch support is missing", zhHans: "应用内的 Perch 支持缺失")
     /// `copy/helper/service/not-registered`
-    static let copyHelperServiceNotRegistered = LocalizedCopy(key: "copy/helper/service/not-registered", en: "Covio support is not registered", zhHans: "Covio 支持未注册")
+    static let copyHelperServiceNotRegistered = LocalizedCopy(key: "copy/helper/service/not-registered", en: "Perch support is not registered", zhHans: "Perch 支持未注册")
     /// `copy/helper/service/requires-approval`
-    static let copyHelperServiceRequiresApproval = LocalizedCopy(key: "copy/helper/service/requires-approval", en: "Approve Covio support in System Settings", zhHans: "请在系统设置中批准 Covio 支持")
+    static let copyHelperServiceRequiresApproval = LocalizedCopy(key: "copy/helper/service/requires-approval", en: "Approve Perch support in System Settings", zhHans: "请在系统设置中批准 Perch 支持")
     /// `copy/helper/service/unsupported`
-    static let copyHelperServiceUnsupported = LocalizedCopy(key: "copy/helper/service/unsupported", en: "Covio support is unavailable on this macOS", zhHans: "当前 macOS 不支持所需系统能力")
+    static let copyHelperServiceUnsupported = LocalizedCopy(key: "copy/helper/service/unsupported", en: "Perch support is unavailable on this macOS", zhHans: "当前 macOS 不支持所需系统能力")
     /// `copy/hub/action/back`
     static let copyHubActionBack = LocalizedCopy(key: "copy/hub/action/back", en: "Back", zhHans: "返回")
     /// `copy/hub/action/done`
@@ -765,7 +765,7 @@ enum ContractCopy {
     /// `copy/hub/tab/settings/summary`
     static let copyHubTabSettingsSummary = LocalizedCopy(key: "copy/hub/tab/settings/summary", en: "Permissions, language, notifications, privacy, and retention.", zhHans: "权限、语言、通知、隐私和保留策略。")
     /// `copy/hub/update/up-to-date`
-    static let copyHubUpdateUpToDate = LocalizedCopy(key: "copy/hub/update/up-to-date", en: "Covio is up to date.", zhHans: "Covio 已是最新版本。")
+    static let copyHubUpdateUpToDate = LocalizedCopy(key: "copy/hub/update/up-to-date", en: "Perch is up to date.", zhHans: "Perch 已是最新版本。")
     /// `copy/hub/widget/actions/title`
     static let copyHubWidgetActionsTitle = LocalizedCopy(key: "copy/hub/widget/actions/title", en: "Shortcuts", zhHans: "快捷操作")
     /// `copy/hub/widget/battery/title`
@@ -891,7 +891,7 @@ enum ContractCopy {
     /// `copy/model-setup/state-verifying`
     static let copyModelSetupStateVerifying = LocalizedCopy(key: "copy/model-setup/state-verifying", en: "Verifying downloaded files", zhHans: "正在校验下载文件")
     /// `copy/model-setup/summary`
-    static let copyModelSetupSummary = LocalizedCopy(key: "copy/model-setup/summary", en: "Covio downloads the model after your confirmation. The model runs only on this Mac.", zhHans: "确认后 Covio 下载模型。模型只在这台 Mac 上运行。")
+    static let copyModelSetupSummary = LocalizedCopy(key: "copy/model-setup/summary", en: "Perch downloads the model after your confirmation. The model runs only on this Mac.", zhHans: "确认后 Perch 下载模型。模型只在这台 Mac 上运行。")
     /// `copy/model-setup/title`
     static let copyModelSetupTitle = LocalizedCopy(key: "copy/model-setup/title", en: "AI model required", zhHans: "需要 AI 模型")
     /// `copy/monitor/battery/remaining`
@@ -951,7 +951,7 @@ enum ContractCopy {
     /// `copy/monitor/display/keep-awake`
     static let copyMonitorDisplayKeepAwake = LocalizedCopy(key: "copy/monitor/display/keep-awake", en: "Keep system running with lid closed", zhHans: "合盖时保持系统运行")
     /// `copy/monitor/display/keep-awake-hint`
-    static let copyMonitorDisplayKeepAwakeHint = LocalizedCopy(key: "copy/monitor/display/keep-awake-hint", en: "Uses Covio system support and the Power safety guards.", zhHans: "使用 Covio 系统支持和 Power 安全护栏。")
+    static let copyMonitorDisplayKeepAwakeHint = LocalizedCopy(key: "copy/monitor/display/keep-awake-hint", en: "Uses Perch system support and the Power safety guards.", zhHans: "使用 Perch 系统支持和 Power 安全护栏。")
     /// `copy/monitor/display/mode`
     static let copyMonitorDisplayMode = LocalizedCopy(key: "copy/monitor/display/mode", en: "Screen when lid closes", zhHans: "合盖时的屏幕")
     /// `copy/monitor/display/mode-black`
@@ -1011,13 +1011,13 @@ enum ContractCopy {
     /// `copy/monitor/fan/applying`
     static let copyMonitorFanApplying = LocalizedCopy(key: "copy/monitor/fan/applying", en: "Applying", zhHans: "正在接管")
     /// `copy/monitor/fan/auto-curve`
-    static let copyMonitorFanAutoCurve = LocalizedCopy(key: "copy/monitor/fan/auto-curve", en: "Covio curve", zhHans: "Covio 曲线")
+    static let copyMonitorFanAutoCurve = LocalizedCopy(key: "copy/monitor/fan/auto-curve", en: "Perch curve", zhHans: "Perch 曲线")
     /// `copy/monitor/fan/automatic`
     static let copyMonitorFanAutomatic = LocalizedCopy(key: "copy/monitor/fan/automatic", en: "Automatic", zhHans: "自动")
     /// `copy/monitor/fan/balanced`
     static let copyMonitorFanBalanced = LocalizedCopy(key: "copy/monitor/fan/balanced", en: "Balanced", zhHans: "均衡")
     /// `copy/monitor/fan/battery-curve-fallback`
-    static let copyMonitorFanBatteryCurveFallback = LocalizedCopy(key: "copy/monitor/fan/battery-curve-fallback", en: "Battery curve is empty. Covio uses the plugged-in curve.", zhHans: "电池曲线为空。Covio 使用插电曲线。")
+    static let copyMonitorFanBatteryCurveFallback = LocalizedCopy(key: "copy/monitor/fan/battery-curve-fallback", en: "Battery curve is empty. Perch uses the plugged-in curve.", zhHans: "电池曲线为空。Perch 使用插电曲线。")
     /// `copy/monitor/fan/clear-battery-curve`
     static let copyMonitorFanClearBatteryCurve = LocalizedCopy(key: "copy/monitor/fan/clear-battery-curve", en: "Clear battery curve", zhHans: "清空电池曲线")
     /// `copy/monitor/fan/control-point`
@@ -1061,11 +1061,11 @@ enum ContractCopy {
     /// `copy/monitor/fan/full-temperature`
     static let copyMonitorFanFullTemperature = LocalizedCopy(key: "copy/monitor/fan/full-temperature", en: "Full-speed temperature", zhHans: "全速温度")
     /// `copy/monitor/fan/helper-required`
-    static let copyMonitorFanHelperRequired = LocalizedCopy(key: "copy/monitor/fan/helper-required", en: "Fan control requires Covio system support.", zhHans: "风扇控制需要 Covio 系统支持。")
+    static let copyMonitorFanHelperRequired = LocalizedCopy(key: "copy/monitor/fan/helper-required", en: "Fan control requires Perch system support.", zhHans: "风扇控制需要 Perch 系统支持。")
     /// `copy/monitor/fan/helper-unavailable`
-    static let copyMonitorFanHelperUnavailable = LocalizedCopy(key: "copy/monitor/fan/helper-unavailable", en: "Covio system support is unavailable. Fan readings remain available.", zhHans: "Covio 系统支持暂不可用。风扇读数仍可使用。")
+    static let copyMonitorFanHelperUnavailable = LocalizedCopy(key: "copy/monitor/fan/helper-unavailable", en: "Perch system support is unavailable. Fan readings remain available.", zhHans: "Perch 系统支持暂不可用。风扇读数仍可使用。")
     /// `copy/monitor/fan/install-helper`
-    static let copyMonitorFanInstallHelper = LocalizedCopy(key: "copy/monitor/fan/install-helper", en: "Restore Covio support", zhHans: "恢复 Covio 支持")
+    static let copyMonitorFanInstallHelper = LocalizedCopy(key: "copy/monitor/fan/install-helper", en: "Restore Perch support", zhHans: "恢复 Perch 支持")
     /// `copy/monitor/fan/left`
     static let copyMonitorFanLeft = LocalizedCopy(key: "copy/monitor/fan/left", en: "Left fan", zhHans: "左风扇")
     /// `copy/monitor/fan/legend-window`
@@ -1075,7 +1075,7 @@ enum ContractCopy {
     /// `copy/monitor/fan/manual-rpm`
     static let copyMonitorFanManualRpm = LocalizedCopy(key: "copy/monitor/fan/manual-rpm", en: "Manual RPM", zhHans: "手动转速")
     /// `copy/monitor/fan/owned`
-    static let copyMonitorFanOwned = LocalizedCopy(key: "copy/monitor/fan/owned", en: "Covio control", zhHans: "Covio 已接管")
+    static let copyMonitorFanOwned = LocalizedCopy(key: "copy/monitor/fan/owned", en: "Perch control", zhHans: "Perch 已接管")
     /// `copy/monitor/fan/power-source-adapter`
     static let copyMonitorFanPowerSourceAdapter = LocalizedCopy(key: "copy/monitor/fan/power-source-adapter", en: "Current: power adapter", zhHans: "当前：插电")
     /// `copy/monitor/fan/power-source-battery`
@@ -1159,11 +1159,11 @@ enum ContractCopy {
     /// `copy/monitor/fan/system-control`
     static let copyMonitorFanSystemControl = LocalizedCopy(key: "copy/monitor/fan/system-control", en: "System control", zhHans: "系统控制")
     /// `copy/monitor/fan/system-control-body`
-    static let copyMonitorFanSystemControlBody = LocalizedCopy(key: "copy/monitor/fan/system-control-body", en: "Choose Quiet, Compile, Sustained, or Custom to let Covio take control.", zhHans: "选择安静、编译、持续或自定义策略后，Covio 会接管。")
+    static let copyMonitorFanSystemControlBody = LocalizedCopy(key: "copy/monitor/fan/system-control-body", en: "Choose Quiet, Compile, Sustained, or Custom to let Perch take control.", zhHans: "选择安静、编译、持续或自定义策略后，Perch 会接管。")
     /// `copy/monitor/fan/system-control-title`
     static let copyMonitorFanSystemControlTitle = LocalizedCopy(key: "copy/monitor/fan/system-control-title", en: "macOS is controlling the fans", zhHans: "macOS 正在控制风扇")
     /// `copy/monitor/fan/takeover-body`
-    static let copyMonitorFanTakeoverBody = LocalizedCopy(key: "copy/monitor/fan/takeover-body", en: "Covio is controlling the fans. Writing fan speed changes hardware behavior. System control resumes after Covio quits, crashes, or the lease expires.", zhHans: "Covio 正在控制风扇。写入转速会改变硬件行为。退出、崩溃或租约过期后，系统会恢复控制。")
+    static let copyMonitorFanTakeoverBody = LocalizedCopy(key: "copy/monitor/fan/takeover-body", en: "Perch is controlling the fans. Writing fan speed changes hardware behavior. System control resumes after Perch quits, crashes, or the lease expires.", zhHans: "Perch 正在控制风扇。写入转速会改变硬件行为。退出、崩溃或租约过期后，系统会恢复控制。")
     /// `copy/monitor/fan/takeover-title`
     static let copyMonitorFanTakeoverTitle = LocalizedCopy(key: "copy/monitor/fan/takeover-title", en: "System fan control is paused", zhHans: "系统风扇控制已暂停")
     /// `copy/monitor/fan/target`
@@ -1235,7 +1235,7 @@ enum ContractCopy {
     /// `copy/monitor/power/charge-limit/failed`
     static let copyMonitorPowerChargeLimitFailed = LocalizedCopy(key: "copy/monitor/power/charge-limit/failed", en: "Charge limit did not apply", zhHans: "充电上限未生效")
     /// `copy/monitor/power/charge-limit/helper-required`
-    static let copyMonitorPowerChargeLimitHelperRequired = LocalizedCopy(key: "copy/monitor/power/charge-limit/helper-required", en: "Charge limit requires Covio system support.", zhHans: "充电上限需要 Covio 系统支持。")
+    static let copyMonitorPowerChargeLimitHelperRequired = LocalizedCopy(key: "copy/monitor/power/charge-limit/helper-required", en: "Charge limit requires Perch system support.", zhHans: "充电上限需要 Perch 系统支持。")
     /// `copy/monitor/power/charge-limit/restore`
     static let copyMonitorPowerChargeLimitRestore = LocalizedCopy(key: "copy/monitor/power/charge-limit/restore", en: "Restore system default", zhHans: "恢复系统默认")
     /// `copy/monitor/power/charge-limit/resume-at`
@@ -1379,7 +1379,7 @@ enum ContractCopy {
     /// `copy/monitor/report/method`
     static let copyMonitorReportMethod = LocalizedCopy(key: "copy/monitor/report/method", en: "Collected locally. No data was uploaded.", zhHans: "本机采集。没有上传数据。")
     /// `copy/monitor/report/no-data-hint`
-    static let copyMonitorReportNoDataHint = LocalizedCopy(key: "copy/monitor/report/no-data-hint", en: "Keep Covio running to collect history.", zhHans: "保持 Covio 运行，才能积累历史。")
+    static let copyMonitorReportNoDataHint = LocalizedCopy(key: "copy/monitor/report/no-data-hint", en: "Keep Perch running to collect history.", zhHans: "保持 Perch 运行，才能积累历史。")
     /// `copy/monitor/report/open`
     static let copyMonitorReportOpen = LocalizedCopy(key: "copy/monitor/report/open", en: "Report", zhHans: "历史报告")
     /// `copy/monitor/report/partial`
@@ -1503,7 +1503,7 @@ enum ContractCopy {
     /// `copy/nav/overview`
     static let copyNavOverview = LocalizedCopy(key: "copy/nav/overview", en: "Overview", zhHans: "概览")
     /// `copy/nav/quit`
-    static let copyNavQuit = LocalizedCopy(key: "copy/nav/quit", en: "Quit Covio", zhHans: "退出 Covio")
+    static let copyNavQuit = LocalizedCopy(key: "copy/nav/quit", en: "Quit Perch", zhHans: "退出 Perch")
     /// `copy/nav/rail-label`
     static let copyNavRailLabel = LocalizedCopy(key: "copy/nav/rail-label", en: "Hub tab bar", zhHans: "Hub 页签栏")
     /// `copy/nav/search-empty`
@@ -1551,11 +1551,11 @@ enum ContractCopy {
     /// `copy/overview/action/sleep-now`
     static let copyOverviewActionSleepNow = LocalizedCopy(key: "copy/overview/action/sleep-now", en: "Sleep Now", zhHans: "立即睡眠")
     /// `copy/overview/helper/install`
-    static let copyOverviewHelperInstall = LocalizedCopy(key: "copy/overview/helper/install", en: "Restore Covio support", zhHans: "恢复 Covio 支持")
+    static let copyOverviewHelperInstall = LocalizedCopy(key: "copy/overview/helper/install", en: "Restore Perch support", zhHans: "恢复 Perch 支持")
     /// `copy/overview/helper/installed`
-    static let copyOverviewHelperInstalled = LocalizedCopy(key: "copy/overview/helper/installed", en: "Covio support is ready", zhHans: "Covio 支持已就绪")
+    static let copyOverviewHelperInstalled = LocalizedCopy(key: "copy/overview/helper/installed", en: "Perch support is ready", zhHans: "Perch 支持已就绪")
     /// `copy/overview/helper/missing`
-    static let copyOverviewHelperMissing = LocalizedCopy(key: "copy/overview/helper/missing", en: "Covio support is unavailable", zhHans: "Covio 支持不可用")
+    static let copyOverviewHelperMissing = LocalizedCopy(key: "copy/overview/helper/missing", en: "Perch support is unavailable", zhHans: "Perch 支持不可用")
     /// `copy/overview/helper/version`
     static let copyOverviewHelperVersion = LocalizedCopy(key: "copy/overview/helper/version", en: "Version", zhHans: "版本")
     /// `copy/overview/rules/master`
@@ -1633,7 +1633,7 @@ enum ContractCopy {
     /// `copy/page/overview/state/warning`
     static let copyPageOverviewStateWarning = LocalizedCopy(key: "copy/page/overview/state/warning", en: "03 · Overview - Warning", zhHans: "03 · Overview - 需要检查")
     /// `copy/page/overview/summary`
-    static let copyPageOverviewSummary = LocalizedCopy(key: "copy/page/overview/summary", en: "Manage sleep rules and Covio status.", zhHans: "管理睡眠规则和 Covio 状态。")
+    static let copyPageOverviewSummary = LocalizedCopy(key: "copy/page/overview/summary", en: "Manage sleep rules and Perch status.", zhHans: "管理睡眠规则和 Perch 状态。")
     /// `copy/page/overview/title`
     static let copyPageOverviewTitle = LocalizedCopy(key: "copy/page/overview/title", en: "Overview", zhHans: "概览")
     /// `copy/page/top-shelf-settings/state/disabled`
@@ -1655,9 +1655,9 @@ enum ContractCopy {
     /// `copy/page/top-shelf-settings/title`
     static let copyPageTopShelfSettingsTitle = LocalizedCopy(key: "copy/page/top-shelf-settings/title", en: "Top Shelf", zhHans: "顶部挂帘")
     /// `copy/power/alert/external-conflict`
-    static let copyPowerAlertExternalConflict = LocalizedCopy(key: "copy/power/alert/external-conflict", en: "Another app changed the sleep setting. Covio will not clear it.", zhHans: "其他应用修改了睡眠设置。Covio 不会清除该设置。")
+    static let copyPowerAlertExternalConflict = LocalizedCopy(key: "copy/power/alert/external-conflict", en: "Another app changed the sleep setting. Perch will not clear it.", zhHans: "其他应用修改了睡眠设置。Perch 不会清除该设置。")
     /// `copy/power/alert/helper-missing`
-    static let copyPowerAlertHelperMissing = LocalizedCopy(key: "copy/power/alert/helper-missing", en: "Covio system support is unavailable. Reinstall Covio before using closed-lid hold.", zhHans: "Covio 系统支持暂不可用。重新安装 Covio 后可使用合盖保持唤醒。")
+    static let copyPowerAlertHelperMissing = LocalizedCopy(key: "copy/power/alert/helper-missing", en: "Perch system support is unavailable. Reinstall Perch before using closed-lid hold.", zhHans: "Perch 系统支持暂不可用。重新安装 Perch 后可使用合盖保持唤醒。")
     /// `copy/power/alert/thermal`
     static let copyPowerAlertThermal = LocalizedCopy(key: "copy/power/alert/thermal", en: "The heat guard will release every hold.", zhHans: "温度保护会释放全部保持唤醒。")
     /// `copy/power/closed-lid-pointer`
@@ -1665,7 +1665,7 @@ enum ContractCopy {
     /// `copy/power/description/master`
     static let copyPowerDescriptionMaster = LocalizedCopy(key: "copy/power/description/master", en: "Manage open-lid sleep and safety guards. Turning this off releases every rule and session.", zhHans: "管理开盖睡眠和安全护栏。关闭后会释放全部规则和会话。")
     /// `copy/power/error/lid-not-applied`
-    static let copyPowerErrorLidNotApplied = LocalizedCopy(key: "copy/power/error/lid-not-applied", en: "Covio did not apply closed-lid protection. Check system support and try again.", zhHans: "Covio 没有应用合盖保护。检查系统支持后重试。")
+    static let copyPowerErrorLidNotApplied = LocalizedCopy(key: "copy/power/error/lid-not-applied", en: "Perch did not apply closed-lid protection. Check system support and try again.", zhHans: "Perch 没有应用合盖保护。检查系统支持后重试。")
     /// `copy/power/error/master-off`
     static let copyPowerErrorMasterOff = LocalizedCopy(key: "copy/power/error/master-off", en: "Turn on Sleep Protection before starting a session.", zhHans: "启动会话前，请先打开“睡眠保护”。")
     /// `copy/power/history/adapter-connected`
@@ -1709,7 +1709,7 @@ enum ContractCopy {
     /// `copy/power/rules/closed-lid-zero-brightness`
     static let copyPowerRulesClosedLidZeroBrightness = LocalizedCopy(key: "copy/power/rules/closed-lid-zero-brightness", en: "Experimental closed-lid black screen", zhHans: "实验性合盖黑屏")
     /// `copy/power/rules/closed-lid-zero-brightness-failed`
-    static let copyPowerRulesClosedLidZeroBrightnessFailed = LocalizedCopy(key: "copy/power/rules/closed-lid-zero-brightness-failed", en: "Zero brightness failed. Covio restored the original brightness when possible and fell back to the public screen-off path.", zhHans: "零亮度设置失败。Covio 已尽力恢复原亮度，并回退到公开关屏路径。")
+    static let copyPowerRulesClosedLidZeroBrightnessFailed = LocalizedCopy(key: "copy/power/rules/closed-lid-zero-brightness-failed", en: "Zero brightness failed. Perch restored the original brightness when possible and fell back to the public screen-off path.", zhHans: "零亮度设置失败。Perch 已尽力恢复原亮度，并回退到公开关屏路径。")
     /// `copy/power/rules/closed-lid-zero-brightness-hint`
     static let copyPowerRulesClosedLidZeroBrightnessHint = LocalizedCopy(key: "copy/power/rules/closed-lid-zero-brightness-hint", en: "On by default. While closed-lid hold is active, the panel is set to 0.0. The framebuffer and display pipeline stay active and may support Computer Use or remote capture, but this is not guaranteed. The private API can break after a macOS update.", zhHans: "默认开启。合盖保持唤醒时，面板亮度设为 0.0；framebuffer 和显示链路保持在线，可能支持 Computer Use 或远程截图，但不保证可用。私有接口可能随 macOS 更新失效。")
     /// `copy/power/rules/closed-lid-zero-brightness-unavailable`
@@ -1725,7 +1725,7 @@ enum ContractCopy {
     /// `copy/power/rules/lid`
     static let copyPowerRulesLid = LocalizedCopy(key: "copy/power/rules/lid", en: "Allow closed-lid hold", zhHans: "允许合盖保持唤醒")
     /// `copy/power/rules/lid-hint`
-    static let copyPowerRulesLidHint = LocalizedCopy(key: "copy/power/rules/lid-hint", en: "Requires Covio system support and a successful safety check.", zhHans: "需要 Covio 系统支持和安全检查通过。")
+    static let copyPowerRulesLidHint = LocalizedCopy(key: "copy/power/rules/lid-hint", en: "Requires Perch system support and a successful safety check.", zhHans: "需要 Perch 系统支持和安全检查通过。")
     /// `copy/power/rules/low-power-hint`
     static let copyPowerRulesLowPowerHint = LocalizedCopy(key: "copy/power/rules/low-power-hint", en: "Release protection when Low Power Mode is on.", zhHans: "启用低电量模式时释放保护。")
     /// `copy/power/rules/off`
@@ -1773,7 +1773,7 @@ enum ContractCopy {
     /// `copy/power/session/lid-display-off`
     static let copyPowerSessionLidDisplayOff = LocalizedCopy(key: "copy/power/session/lid-display-off", en: "Closed lid, screen off", zhHans: "合盖关屏")
     /// `copy/power/session/lid-display-off-hint`
-    static let copyPowerSessionLidDisplayOffHint = LocalizedCopy(key: "copy/power/session/lid-display-off-hint", en: "The Mac stays awake. Covio turns the display off after the lid closes.", zhHans: "Mac 保持运行，Covio 在合盖后关闭屏幕。")
+    static let copyPowerSessionLidDisplayOffHint = LocalizedCopy(key: "copy/power/session/lid-display-off-hint", en: "The Mac stays awake. Perch turns the display off after the lid closes.", zhHans: "Mac 保持运行，Perch 在合盖后关闭屏幕。")
     /// `copy/power/session/lid-zero-brightness`
     static let copyPowerSessionLidZeroBrightness = LocalizedCopy(key: "copy/power/session/lid-zero-brightness", en: "Closed lid, black screen (display active)", zhHans: "合盖黑屏（显示链路保持）")
     /// `copy/power/session/mode`
@@ -1801,9 +1801,9 @@ enum ContractCopy {
     /// `copy/power/status/guard-ready`
     static let copyPowerStatusGuardReady = LocalizedCopy(key: "copy/power/status/guard-ready", en: "Safety guard ready", zhHans: "安全护栏就绪")
     /// `copy/power/status/helper`
-    static let copyPowerStatusHelper = LocalizedCopy(key: "copy/power/status/helper", en: "Covio support", zhHans: "Covio 支持")
+    static let copyPowerStatusHelper = LocalizedCopy(key: "copy/power/status/helper", en: "Perch support", zhHans: "Perch 支持")
     /// `copy/power/status/helper-hint`
-    static let copyPowerStatusHelperHint = LocalizedCopy(key: "copy/power/status/helper-hint", en: "Covio applies privileged system changes.", zhHans: "Covio 负责应用特权系统更改。")
+    static let copyPowerStatusHelperHint = LocalizedCopy(key: "copy/power/status/helper-hint", en: "Perch applies privileged system changes.", zhHans: "Perch 负责应用特权系统更改。")
     /// `copy/power/status/low-power-mode`
     static let copyPowerStatusLowPowerMode = LocalizedCopy(key: "copy/power/status/low-power-mode", en: "Low Power Mode", zhHans: "低电量模式")
     /// `copy/power/status/no-external-display`
@@ -1855,7 +1855,7 @@ enum ContractCopy {
     /// `copy/settings/page/updates-about/title`
     static let copySettingsPageUpdatesAboutTitle = LocalizedCopy(key: "copy/settings/page/updates-about/title", en: "Updates & About", zhHans: "更新与关于")
     /// `copy/settings/page/workbench/summary`
-    static let copySettingsPageWorkbenchSummary = LocalizedCopy(key: "copy/settings/page/workbench/summary", en: "Control Covio and Workbench triggers.", zhHans: "管理 Covio 总开关和工作台触发方式。")
+    static let copySettingsPageWorkbenchSummary = LocalizedCopy(key: "copy/settings/page/workbench/summary", en: "Control Perch and Workbench triggers.", zhHans: "管理 Perch 总开关和工作台触发方式。")
     /// `copy/settings/page/workbench/title`
     static let copySettingsPageWorkbenchTitle = LocalizedCopy(key: "copy/settings/page/workbench/title", en: "Workbench", zhHans: "工作台")
     /// `copy/settings/search-placeholder`
@@ -1897,19 +1897,19 @@ enum ContractCopy {
     /// `copy/status-item/charging`
     static let copyStatusItemCharging = LocalizedCopy(key: "copy/status-item/charging", en: "Battery is charging.", zhHans: "电池正在充电。")
     /// `copy/status-item/default`
-    static let copyStatusItemDefault = LocalizedCopy(key: "copy/status-item/default", en: "Covio is available.", zhHans: "Covio 可用。")
+    static let copyStatusItemDefault = LocalizedCopy(key: "copy/status-item/default", en: "Perch is available.", zhHans: "Perch 可用。")
     /// `copy/status-item/disabled`
-    static let copyStatusItemDisabled = LocalizedCopy(key: "copy/status-item/disabled", en: "Covio is paused.", zhHans: "Covio 已暂停。")
+    static let copyStatusItemDisabled = LocalizedCopy(key: "copy/status-item/disabled", en: "Perch is paused.", zhHans: "Perch 已暂停。")
     /// `copy/status-item/helper-error`
-    static let copyStatusItemHelperError = LocalizedCopy(key: "copy/status-item/helper-error", en: "Covio system support needs attention.", zhHans: "Covio 系统支持需要处理。")
+    static let copyStatusItemHelperError = LocalizedCopy(key: "copy/status-item/helper-error", en: "Perch system support needs attention.", zhHans: "Perch 系统支持需要处理。")
     /// `copy/status-item/helper-identity-mismatch`
-    static let copyStatusItemHelperIdentityMismatch = LocalizedCopy(key: "copy/status-item/helper-identity-mismatch", en: "Covio components are out of sync.", zhHans: "Covio 组件版本不一致。")
+    static let copyStatusItemHelperIdentityMismatch = LocalizedCopy(key: "copy/status-item/helper-identity-mismatch", en: "Perch components are out of sync.", zhHans: "Perch 组件版本不一致。")
     /// `copy/status-item/helper-outdated`
-    static let copyStatusItemHelperOutdated = LocalizedCopy(key: "copy/status-item/helper-outdated", en: "Covio needs an update.", zhHans: "Covio 需要更新。")
+    static let copyStatusItemHelperOutdated = LocalizedCopy(key: "copy/status-item/helper-outdated", en: "Perch needs an update.", zhHans: "Perch 需要更新。")
     /// `copy/status-item/helper-safe-mode`
-    static let copyStatusItemHelperSafeMode = LocalizedCopy(key: "copy/status-item/helper-safe-mode", en: "Privileged controls are disabled until Covio support is restored.", zhHans: "恢复 Covio 支持前，特权控制保持禁用。")
+    static let copyStatusItemHelperSafeMode = LocalizedCopy(key: "copy/status-item/helper-safe-mode", en: "Privileged controls are disabled until Perch support is restored.", zhHans: "恢复 Perch 支持前，特权控制保持禁用。")
     /// `copy/status-item/helper-untrusted`
-    static let copyStatusItemHelperUntrusted = LocalizedCopy(key: "copy/status-item/helper-untrusted", en: "Covio cannot verify its system support.", zhHans: "Covio 无法验证系统支持。")
+    static let copyStatusItemHelperUntrusted = LocalizedCopy(key: "copy/status-item/helper-untrusted", en: "Perch cannot verify its system support.", zhHans: "Perch 无法验证系统支持。")
     /// `copy/status-item/idle-prevented`
     static let copyStatusItemIdlePrevented = LocalizedCopy(key: "copy/status-item/idle-prevented", en: "Idle sleep is prevented.", zhHans: "已阻止空闲休眠。")
     /// `copy/status-item/lid-prevented`
@@ -1993,7 +1993,7 @@ enum ContractCopy {
     /// `copy/tray/action/display-off`
     static let copyTrayActionDisplayOff = LocalizedCopy(key: "copy/tray/action/display-off", en: "Turn Display Off", zhHans: "关闭显示器")
     /// `copy/tray/action/quit`
-    static let copyTrayActionQuit = LocalizedCopy(key: "copy/tray/action/quit", en: "Quit Covio", zhHans: "退出 Covio")
+    static let copyTrayActionQuit = LocalizedCopy(key: "copy/tray/action/quit", en: "Quit Perch", zhHans: "退出 Perch")
     /// `copy/tray/action/settings`
     static let copyTrayActionSettings = LocalizedCopy(key: "copy/tray/action/settings", en: "Settings…", zhHans: "设置…")
     /// `copy/tray/action/show-shelf`
@@ -2013,7 +2013,7 @@ enum ContractCopy {
     /// `copy/tray/tooltip/low-battery`
     static let copyTrayTooltipLowBattery = LocalizedCopy(key: "copy/tray/tooltip/low-battery", en: "Low battery", zhHans: "电量低")
     /// `copy/tray/tooltip/normal`
-    static let copyTrayTooltipNormal = LocalizedCopy(key: "copy/tray/tooltip/normal", en: "Covio status", zhHans: "Covio 状态")
+    static let copyTrayTooltipNormal = LocalizedCopy(key: "copy/tray/tooltip/normal", en: "Perch status", zhHans: "Perch 状态")
 
     /// 全部条目。供测试遍历。
     static let all: [LocalizedCopy] = [

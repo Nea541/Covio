@@ -196,9 +196,9 @@ final class MacSleepController: NSObject, SleepController {
 
     private func assertionReason(for prevention: IdleSleepPrevention) -> CFString {
         if prevention == .systemAndDisplay {
-            return "Covio keeps the display and system awake" as CFString
+            return "\(ContractCopy.copyAppName.text) keeps the display and system awake" as CFString
         }
-        return "Covio keeps the system awake" as CFString
+        return "\(ContractCopy.copyAppName.text) keeps the system awake" as CFString
     }
 
     private func releaseSucceeded(_ result: IOReturn) -> Bool {

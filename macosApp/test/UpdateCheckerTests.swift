@@ -22,7 +22,7 @@ final class UpdateCheckerTests: XCTestCase {
     func testInternalBuildPrefersANewerInternalRelease() {
         let info = GithubUpdateChecker.parseRelease(releasePage, includeInternal: true)
         XCTAssertEqual(info?.version, "0.7.1-internal.23")
-        XCTAssertEqual(info?.title, "Covio 0.7.1-internal.23")
+        XCTAssertEqual(info?.title, "Perch 0.7.1-internal.23")
         XCTAssertEqual(
             info?.releaseUrl,
             "https://github.com/wyz541/kmp-Covio/releases/tag/v0.7.1-internal.23"

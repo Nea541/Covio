@@ -229,7 +229,7 @@ final class GithubUpdateChecker: NSObject, UpdateChecker {
         guard let best else { return nil }
         return UpdateInfo(
             version: best.version.description,
-            title: "Covio \(best.version.description)",
+            title: "\(ContractCopy.copyAppName.text) \(best.version.description)",
             releaseUrl: best.url,
             publishedAt: ""
         )

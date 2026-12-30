@@ -477,7 +477,7 @@ final class AppRuntime {
         {
             availableUpdate = UpdateInfo(
                 version: version,
-                title: "Covio \(version)",
+                title: "\(ContractCopy.copyAppName.text) \(version)",
                 releaseUrl: "https://github.com/\(UpdaterContract.repository)/releases",
                 publishedAt: ""
             )

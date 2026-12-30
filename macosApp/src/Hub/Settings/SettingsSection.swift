@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 名称与顺序来自设计合同：
 /// - `copy/settings/nav/*` 是导航文案。
-/// - `copy/settings/page/*/title` 与 `summary` 是右侧页头。
+/// - “更新与关于”页头显示产品名和标语，其他页头使用相应页面的标题和说明。
 ///
 /// 当前选中的分类住在 `HubChromeModel.settingsSection`。窗口重新打开时
 /// 沿用同一个选择，并写入用户偏好供下次启动恢复。
@@ -35,7 +35,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
         case .workbench: ContractCopy.copySettingsPageWorkbenchTitle
         case .clipboard: ContractCopy.copySettingsPageClipboardTitle
         case .assistant: ContractCopy.copySettingsPageAssistantTitle
-        case .updatesAbout: ContractCopy.copySettingsPageUpdatesAboutTitle
+        case .updatesAbout: ContractCopy.copyAppName
         }
     }
 
@@ -46,7 +46,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
         case .workbench: ContractCopy.copySettingsPageWorkbenchSummary
         case .clipboard: ContractCopy.copySettingsPageClipboardSummary
         case .assistant: ContractCopy.copySettingsPageAssistantSummary
-        case .updatesAbout: ContractCopy.copySettingsPageUpdatesAboutSummary
+        case .updatesAbout: ContractCopy.copyAppTagline
         }
     }
 

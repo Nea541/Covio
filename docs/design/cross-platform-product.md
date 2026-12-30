@@ -15,6 +15,8 @@
 
 ## 1. 结论与术语
 
+macOS 从 `0.7.0-internal.42` 起向用户显示 Perch。“更新与关于”页随界面语言显示 “Everything within reach.” 或“一切，触手可及。”。安装包、可执行文件、应用标识、数据目录和更新协议继续使用 Covio，保留原应用和菜单栏图标。
+
 Covio 是独立跨平台产品。
 第一版支持 macOS、Windows 和 iOS。
 Android 在第一版之后进入。
