@@ -439,6 +439,7 @@ struct HubTabContent: View {
                 screenPowerRequest: workbench.screenPowerSearchRequest,
                 onConsumeScreenPowerRequest: workbench.consumeScreenPowerSearchRequest
             )
+            .environment(\.monitorIsVisible, hubState.isPanelVisible)
         } else if let runtime, tab == .clipboard {
             ClipboardTabView(
                 clipboard: runtime.clipboard,

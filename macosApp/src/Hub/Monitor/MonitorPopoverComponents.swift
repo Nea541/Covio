@@ -166,6 +166,7 @@ struct MonitorChoices<Option: Hashable>: View {
 
 /// A read-only dial. The enclosing metric supplies the text alternative.
 struct MonitorDial<Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let fraction: Double?
     let color: Color
     var thickness: CGFloat = 7
@@ -174,14 +175,15 @@ struct MonitorDial<Content: View>: View {
     var body: some View {
         ZStack {
             Circle().stroke(.quaternary, lineWidth: thickness)
-            if let fraction, fraction.isFinite, fraction > 0 {
+            if let fraction, fraction.isFinite {
                 Circle()
-                    .trim(from: 0, to: min(1, fraction))
+                    .trim(from: 0, to: min(1, max(0, fraction)))
                     .stroke(
                         AngularGradient(colors: [color.opacity(0.65), color, color], center: .center),
                         style: StrokeStyle(lineWidth: thickness, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.32), value: fraction)
             }
             content()
         }

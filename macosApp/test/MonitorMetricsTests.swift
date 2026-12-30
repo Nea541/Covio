@@ -343,11 +343,24 @@ final class MonitorMetricsTests: XCTestCase {
         }
 
         XCTAssertEqual(history.recentPower.count, MonitorPowerHistory.recentCapacity)
-        XCTAssertEqual(history.recentPower.last, 69)
+        XCTAssertEqual(history.recentPower.last ?? nil, 69)
         XCTAssertEqual(history.minutePoints.count, 2)
         XCTAssertEqual(history.minutePoints[0].sampleCount, 60)
         XCTAssertEqual(history.minutePoints[0].watts ?? 0, 29.5, accuracy: 0.001)
         XCTAssertEqual(history.minutePoints[1].sampleCount, 10)
+    }
+
+    func testPowerHistoryAlignsIndependentGaps() {
+        var history = MonitorPowerHistory()
+        let date = Date(timeIntervalSince1970: 3600)
+        history.append(power(supply: .battery, temperature: nil, watts: 9), at: date)
+        history.append(power(supply: .battery, temperature: 31, watts: .nan), at: date)
+        history.append(power(supply: .battery, temperature: .infinity, watts: -1), at: date)
+        XCTAssertEqual(history.recentPower, [9, nil, nil])
+        XCTAssertEqual(history.recentTemperature, [nil, 31, nil])
+        XCTAssertEqual(history.minutePoints.last?.watts, 9)
+        XCTAssertEqual(history.minutePoints.last?.temperatureCelsius, 31)
+        XCTAssertEqual(history.minutePoints.last?.sampleCount, 2)
     }
 
     func testPowerHistoryDropsMinutesOlderThanThirtyMinutes() {
