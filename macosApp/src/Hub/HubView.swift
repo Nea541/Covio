@@ -3,14 +3,13 @@ import SwiftUI
 
 /// Hub 面板的根视图。
 ///
-/// 面板窗口的尺寸在屏幕变化时固定下来。展开与收起只改内容的高度，
-/// 所以视觉上是一条从顶部垂下来的窗帘。
+/// 面板窗口和内容尺寸固定。玻璃浮层锚定顶部中央，展开时向下延伸。
 ///
 /// 顶栏通过 `safeAreaBar` 占据内容顶部的安全区。内容延伸到顶栏背后，并从顶栏下方
 /// 开始首屏排版。滚动内容进入顶栏区域时由系统 soft scroll edge effect 提供遮罩，
 /// 避免内容与搜索框、页签文字直接重叠。
 /// 视觉关系参考 macOS 26 Tahoe 的 Apple Maps。
-/// 顶栏与菜单栏之间留一条 11 点的缝，收起时不会先露出空板。
+/// 顶栏与菜单栏之间预留 11 点，容纳玻璃浮层的指向角。
 ///
 /// 内容板自带 24 点内边距。页签栏提供页面标识，内容区直接从页面主体开始。
 /// 需要页面动作的工作区保留一条操作行。
@@ -35,49 +34,37 @@ struct HubView: View {
     /// 内容滚入顶栏后的遮罩强度，0 表示尚未重叠，1 表示完全显示。
     @State private var navigationMaskIntensity: CGFloat = 0
 
+    // 首次触发可能早于外壳预热。让初次挂载的 hover 也有一个折叠起点。
+    @State private var mounted = false
+
     var body: some View {
-        VStack(spacing: 0) {
-            // 刘海屏要让开刘海那一条。非刘海屏这里是 0。
-            Color.clear
-                .frame(height: geometry.panelTopInset)
-
-            // 顶栏与菜单栏之间的缝。排在内容层外面：进了内容层的话，挂帘收起时
-            // 会先露出一条空缝，再露出顶栏。
-            Color.clear
-                .frame(height: HubMetrics.plateTopInset)
-
-            navigationLayers
-                .frame(height: isExpanded ? plateStackHeight : 0)
-                .opacity(cardOpacity)
-                .clipped()
-
-            Spacer(minLength: 0)
-        }
-        .frame(
-            width: geometry.expandedRect.width,
-            height: geometry.expandedRect.height,
-            alignment: .top
-        )
-        // 宿主给固定外壳更大或更小的尺寸时，内容始终贴着顶部。
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(curtainAnimation, value: isExpanded)
-        .onChange(of: workbench.destination) { _, _ in
-            chrome.clearSearch()
-            if !isClipboardDestination {
-                chrome.clearClipboardSelection()
+        let presented = isExpanded && (mounted || hubState != .hover)
+        navigationLayers
+            .modifier(WorkbenchPopover(
+                size: CGSize(width: min(HubMetrics.panelWidth, geometry.expandedRect.width),
+                             height: plateStackHeight),
+                anchorWidth: geometry.hotZoneRect.width,
+                reduceMotion: reduceMotion,
+                progress: presented ? 1 : 0
+            ))
+            .animation(curtainAnimation, value: presented)
+            .allowsHitTesting(presented)
+            .accessibilityHidden(!presented)
+            .padding(.top, geometry.panelTopInset)
+            .frame(width: geometry.expandedRect.width, height: geometry.expandedRect.height, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .onAppear { mounted = true }
+            .onChange(of: workbench.destination) { _, _ in
+                chrome.clearSearch()
+                if !isClipboardDestination {
+                    chrome.clearClipboardSelection()
+                }
             }
-        }
     }
 
     /// 导航层与内容层共用的固定高度。
     private var plateStackHeight: CGFloat {
         geometry.shellPlateStackHeight
-    }
-
-    /// 减弱动态效果时只改透明度，不做位移。
-    private var cardOpacity: Double {
-        guard reduceMotion else { return 1 }
-        return isExpanded ? 1 : 0
     }
 
     private var curtainAnimation: Animation {
@@ -100,13 +87,8 @@ struct HubView: View {
     /// 保留顶部安全区并绘制 soft scroll edge effect；内容仍延伸到导航层背后。
     /// 顶栏不创建常驻的第二层底材。
     private var navigationLayers: some View {
-        ZStack(alignment: .top) {
-            // 底板独立成背景层。它不能进入下面的 GlassEffectContainer，
-            // 否则大底板会与导航控件的局部玻璃合并，干扰控件文字。
-            plateLayer
-            GlassEffectContainer(spacing: 0) {
-                contentArea
-            }
+        GlassEffectContainer(spacing: 0) {
+            contentArea
         }
         .frame(width: HubMetrics.panelWidth, height: plateStackHeight, alignment: .top)
         .overlay(alignment: .bottomTrailing) {
@@ -129,18 +111,6 @@ struct HubView: View {
         )
         // 高亮行从环境里取，六个设置页不必各自拿一遍模型。
         .environment(\.highlightedSettingsRow, chrome.highlightedRowID)
-    }
-
-    /// 内容底板。默认是 Liquid Glass；`.system` 可供调试对照。
-    private var plateLayer: some View {
-        Color.clear
-            .frame(width: HubMetrics.panelWidth, height: plateStackHeight)
-            .glassSurface(
-                cornerRadius: HubMetrics.contentPlateRadius,
-                tint: GlassSurfaceMode.plateTint,
-                mode: GlassSurfaceMode.plateMode
-            )
-            .allowsHitTesting(false)
     }
 
     private var topBarLayer: some View {
