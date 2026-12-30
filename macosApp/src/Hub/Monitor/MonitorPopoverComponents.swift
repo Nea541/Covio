@@ -26,16 +26,17 @@ struct MonitorPopoverHeader: View {
     let onClose: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: MacTheme.space2) {
+        HStack(spacing: MacTheme.space2) {
             Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 20, height: 20)
+                .frame(width: 32, height: 32)
+                .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.headline)
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(MacTheme.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle, !subtitle.isEmpty {
@@ -50,17 +51,31 @@ struct MonitorPopoverHeader: View {
 
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(.caption.weight(.semibold))
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
+                    .font(.callout.weight(.medium))
+                    .frame(width: 14, height: 14)
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(MacTheme.textSecondary)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .frame(width: 28, height: 28)
+            .keyboardShortcut(.cancelAction)
+            .help(closeLabel)
             .accessibilityLabel(closeLabel)
         }
-        .padding(.horizontal, MacTheme.space4)
-        .padding(.top, MacTheme.space3)
-        .padding(.bottom, MacTheme.space2)
+        .padding(.horizontal, MacTheme.space5)
+        .padding(.vertical, MacTheme.space3)
+    }
+}
+
+/// Keep system group backgrounds and row separators inside the native popover.
+struct MonitorPopoverForm<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        Form { content() }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .scrollIndicators(.automatic)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -93,5 +108,84 @@ struct MonitorFormNotice: View {
         case .success:
             "checkmark.circle.fill"
         }
+    }
+}
+
+/// Single-selection controls with equal hit areas, including for short localized labels.
+struct MonitorChoices<Option: Hashable>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    let title: (Option) -> String
+    let symbol: (Option) -> String
+    var accent: Color = .accentColor
+    var vertical = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(options, id: \.self) { option in
+                let selected = option == selection
+                Button {
+                    if !selected { selection = option }
+                } label: {
+                    let layout = vertical
+                        ? AnyLayout(VStackLayout(spacing: 5))
+                        : AnyLayout(HStackLayout(spacing: 5))
+                    layout {
+                        Image(systemName: selected && differentiate ? "checkmark.circle.fill" : symbol(option))
+                            .font(vertical ? .system(size: 17) : .body)
+                            .accessibilityHidden(true)
+                        Text(title(option))
+                            .font(.callout.weight(selected ? .semibold : .regular))
+                            .lineLimit(vertical ? 2 : 1)
+                            .minimumScaleFactor(0.85)
+                            .multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(selected ? (scheme == .dark ? Color.primary : accent) : Color.secondary)
+                    .frame(maxWidth: .infinity, minHeight: vertical ? 54 : 32)
+                    .background {
+                        if selected {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(scheme == .dark ? Color.white.opacity(0.16) : Color.white)
+                                .shadow(color: .black.opacity(0.09), radius: 2, y: 1)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: selection)
+    }
+}
+
+/// A read-only dial. The enclosing metric supplies the text alternative.
+struct MonitorDial<Content: View>: View {
+    let fraction: Double?
+    let color: Color
+    var thickness: CGFloat = 7
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(.quaternary, lineWidth: thickness)
+            if let fraction, fraction.isFinite, fraction > 0 {
+                Circle()
+                    .trim(from: 0, to: min(1, fraction))
+                    .stroke(
+                        AngularGradient(colors: [color.opacity(0.65), color, color], center: .center),
+                        style: StrokeStyle(lineWidth: thickness, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+            }
+            content()
+        }
+        .padding(thickness / 2)
+        .aspectRatio(1, contentMode: .fit)
     }
 }

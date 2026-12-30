@@ -72,7 +72,6 @@ struct MonitorDisplayCard: View {
     @State private var detailsPresented = false
     @State private var popoverID = UUID().uuidString
     @FocusState private var isFocused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: toggleDetails) {
@@ -80,45 +79,30 @@ struct MonitorDisplayCard: View {
                 kind: .display,
                 accent: accent,
                 language: language,
-                combinesAccessibility: false
+                combinesAccessibility: false,
+                action: actionText,
+                expanded: detailsPresented
             ) {
-                VStack(alignment: .leading, spacing: MacTheme.space2) {
-                    HStack(spacing: MacTheme.space3) {
-                        MonitorRing(
-                            fraction: brightnessFraction,
-                            accent: accent,
-                            value: brightnessText
-                        )
-                        VStack(alignment: .leading, spacing: MacTheme.space1) {
-                            Text(ContractCopy.copyMonitorDisplayBrightness.text(for: language))
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(MacTheme.textSecondary)
-                            Text(stateText)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(MacTheme.textPrimary)
-                            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                Text(ContractCopy.copyMonitorDisplayPower.text(for: language))
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(MacTheme.textSecondary)
-                                Text(powerText)
-                                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(MacTheme.textPrimary)
-                                    .monospacedDigit()
-                            }
-                            if let powerUnavailableText {
-                                Text(powerUnavailableText)
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(MacTheme.textSecondary)
-                                    .lineLimit(2)
-                            }
+                HStack(spacing: MacTheme.space4) {
+                    MonitorRing(fraction: brightnessFraction, accent: accent, value: brightnessText)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(stateText).font(.headline)
+                        Label(ContractCopy.copyMonitorDisplayBrightness.text(for: language), systemImage: "sun.max")
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 5) {
+                            Text(ContractCopy.copyMonitorDisplayPower.text(for: language))
+                            Text(powerText).monospacedDigit()
                         }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .foregroundStyle(.secondary)
+                        .help(powerUnavailableText ?? powerText)
                     }
-                    Spacer(minLength: 0)
-                    MonitorDetailRows(details: detailRows)
-                    actionRow
+                    .font(.callout)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Spacer(minLength: 0)
+                MonitorDetailRows(details: [
+                    MonitorDetail(ContractCopy.copyPowerStatusExternalDisplay.text(for: language), externalDisplayText),
+                    displayMode
+                ])
             }
         }
         .buttonStyle(.plain)
@@ -148,7 +132,8 @@ struct MonitorDisplayCard: View {
                 if let powerModel {
                     ScreenPowerControlPanel(
                         model: powerModel,
-                        onClose: { setDetailsPresented(false) }
+                        onClose: { setDetailsPresented(false) },
+                        initialTarget: powerModel.observation.lidState == .closed ? .lidClosed : .lidOpen
                     )
                 } else {
                     MonitorDisplayDetailPanel(
@@ -181,42 +166,7 @@ struct MonitorDisplayCard: View {
     }
 
     private var accent: Color {
-        MacTheme.color(ContractColors.tokenColorBrand)
-    }
-
-    private var detailRows: [MonitorDetail] {
-        [
-            MonitorDetail(
-                ContractCopy.copyPowerStatusExternalDisplay.text(for: language),
-                externalDisplayText
-            ),
-            MonitorDetail(
-                ContractCopy.copyMonitorDisplayResolution.text(for: language),
-                resolutionText
-            ),
-            MonitorDetail(
-                ContractCopy.copyMonitorDisplayRefreshRate.text(for: language),
-                refreshRateText
-            ),
-        ]
-    }
-
-    private var actionRow: some View {
-        HStack(spacing: 4) {
-            Text(actionText)
-                .foregroundStyle(MacTheme.textSecondary)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 8, weight: .bold))
-                .foregroundStyle(accent)
-                .rotationEffect(detailsPresented ? .degrees(90) : .zero)
-                .animation(
-                    reduceMotion ? nil : .easeInOut(duration: 0.22),
-                    value: detailsPresented
-                )
-        }
-        .font(.system(size: 11, weight: .medium))
-        .frame(minHeight: 16)
+        MonitorCardKind.display.accent
     }
 
     private var stateText: String {
@@ -259,18 +209,19 @@ struct MonitorDisplayCard: View {
             : String(count)
     }
 
-    private var resolutionText: String {
-        guard let width = display.pixelWidth, let height = display.pixelHeight else {
-            return ContractCopy.copyMonitorUnavailable.text(for: language)
+    private var displayMode: MonitorDetail {
+        let resolutionLabel = ContractCopy.copyMonitorDisplayResolution.text(for: language)
+        let rate = display.refreshRate.flatMap { hz in
+            hz.isFinite && hz > 0 ? String(format: "%.0f Hz", hz) : nil
         }
-        return "\(width) × \(height)"
-    }
-
-    private var refreshRateText: String {
-        guard let refreshRate = display.refreshRate, refreshRate.isFinite else {
-            return ContractCopy.copyMonitorUnavailable.text(for: language)
+        if let width = display.pixelWidth, let height = display.pixelHeight, width > 0, height > 0 {
+            let pixels = "\(width) × \(height)"
+            return MonitorDetail(resolutionLabel, pixels + (rate.map { "  ·  " + $0 } ?? ""))
         }
-        return String(format: "%.0f Hz", refreshRate)
+        if let rate {
+            return MonitorDetail(ContractCopy.copyMonitorDisplayRefreshRate.text(for: language), rate)
+        }
+        return MonitorDetail(resolutionLabel, ContractCopy.copyMonitorUnavailable.text(for: language))
     }
 
     private var actionText: String {
@@ -286,6 +237,8 @@ struct MonitorDisplayCard: View {
             stateText,
             "\(ContractCopy.copyMonitorDisplayBrightness.text(for: language)) \(brightnessText)",
             "\(ContractCopy.copyMonitorDisplayPower.text(for: language)) \(powerText)",
+            "\(ContractCopy.copyPowerStatusExternalDisplay.text(for: language)) \(externalDisplayText)",
+            displayMode.label, displayMode.value,
         ].joined(separator: ", ")
     }
 
@@ -324,7 +277,7 @@ private struct MonitorDisplayDetailPanel: View {
                 onClose: onClose
             )
 
-            Form {
+            MonitorPopoverForm {
                 Section {
                     LabeledContent(ContractCopy.copyMonitorDisplayBrightness.text(for: language)) {
                         Text(brightnessText)
@@ -356,10 +309,6 @@ private struct MonitorDisplayDetailPanel: View {
                     }
                 }
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .scrollIndicators(.automatic)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(
             width: MonitorPopoverMetrics.width,

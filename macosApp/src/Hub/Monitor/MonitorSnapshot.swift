@@ -246,7 +246,8 @@ struct MonitorHistory: Equatable, Sendable {
     private(set) var cpu: [Double] = []
     private(set) var gpu: [Double] = []
     private(set) var memory: [Double] = []
-    private(set) var disk: [Double] = []
+    private(set) var diskRead: [Double] = []
+    private(set) var diskWrite: [Double] = []
     private(set) var download: [Double] = []
     private(set) var upload: [Double] = []
     private(set) var battery: [Double] = []
@@ -263,11 +264,15 @@ struct MonitorHistory: Equatable, Sendable {
         if let memoryReading = snapshot.memory, memoryReading.total > 0 {
             Self.append(memoryReading.used / memoryReading.total, to: &memory, capacity: capacity)
         }
-        if let diskReading = snapshot.disk {
-            Self.append(diskReading.readRate + diskReading.writeRate, to: &disk, capacity: capacity)
+        // 同一图上的两条线必须对齐到同一批样本。
+        if let disk = snapshot.disk, disk.readRate.isFinite, disk.writeRate.isFinite {
+            Self.append(disk.readRate, to: &diskRead, capacity: capacity)
+            Self.append(disk.writeRate, to: &diskWrite, capacity: capacity)
         }
-        Self.append(snapshot.network?.downloadRate, to: &download, capacity: capacity)
-        Self.append(snapshot.network?.uploadRate, to: &upload, capacity: capacity)
+        if let network = snapshot.network, network.downloadRate.isFinite, network.uploadRate.isFinite {
+            Self.append(network.downloadRate, to: &download, capacity: capacity)
+            Self.append(network.uploadRate, to: &upload, capacity: capacity)
+        }
         Self.append(snapshot.battery.map { $0.percent / 100 }, to: &battery, capacity: capacity)
         Self.append(
             fanControlTemperature ?? snapshot.fan?.maximumTemperature,
@@ -281,7 +286,8 @@ struct MonitorHistory: Equatable, Sendable {
         cpu.removeAll(keepingCapacity: true)
         gpu.removeAll(keepingCapacity: true)
         memory.removeAll(keepingCapacity: true)
-        disk.removeAll(keepingCapacity: true)
+        diskRead.removeAll(keepingCapacity: true)
+        diskWrite.removeAll(keepingCapacity: true)
         download.removeAll(keepingCapacity: true)
         upload.removeAll(keepingCapacity: true)
         battery.removeAll(keepingCapacity: true)

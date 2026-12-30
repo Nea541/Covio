@@ -52,6 +52,43 @@ final class MonitorMetricsTests: XCTestCase {
         XCTAssertEqual(history.cpu, [0.2, 0.3, 0.4])
     }
 
+    @MainActor
+    func testOverviewRowsKeepTheirHeightWhenFanOrMetricsAreMissing() {
+        XCTAssertEqual(MonitorCardKind.power.height, MonitorCardKind.display.height)
+        XCTAssertEqual(MonitorCardKind.display.height, MonitorCardKind.fan.height)
+        XCTAssertEqual(MonitorCardKind.cpu.height, MonitorCardKind.gpu.height)
+        XCTAssertEqual(MonitorCardKind.gpu.height, MonitorCardKind.memory.height)
+        XCTAssertEqual(MonitorCardKind.disk.height, MonitorCardKind.network.height)
+        let rows = MonitorCardKind.power.height + MonitorCardKind.cpu.height + MonitorCardKind.disk.height
+        XCTAssertEqual(rows + 3 * MacTheme.space4 + HubMetrics.monitorToolbarHeight,
+                       HubMetrics.bodyHeight(for: .pane(.devices)))
+    }
+
+    func testTransferChartsRetainPairsAndSkipPartialSamples() {
+        var history = MonitorHistory(capacity: 2)
+        for rate in [1.0, 2, Double.nan, 3] {
+            history.append(snapshot(
+                disk: .init(used: 40, free: 60, total: 100, readRate: rate, writeRate: 7),
+                network: .init(downloadRate: 5, uploadRate: rate, interfaceName: "en0")
+            ))
+        }
+        XCTAssertEqual(history.diskRead, [2, 3])
+        XCTAssertEqual(history.diskWrite, [7, 7])
+        XCTAssertEqual(history.download, [5, 5])
+        XCTAssertEqual(history.upload, [2, 3])
+        history.reset()
+        XCTAssertTrue(history.diskRead.isEmpty && history.diskWrite.isEmpty)
+        XCTAssertTrue(history.download.isEmpty && history.upload.isEmpty)
+    }
+
+    @MainActor
+    func testChartPointerSnapsToSamplesAndClampsAtEdges() {
+        XCTAssertEqual(MonitorTrend.index(-0.15, count: 60), 0)
+        XCTAssertEqual(MonitorTrend.index(0.5, count: 5), 2)
+        XCTAssertEqual(MonitorTrend.index(1.05, count: 60), 59)
+        XCTAssertEqual(MonitorTrend.index(0.8, count: 1), 0)
+    }
+
     func testHistoryClampsInvalidValues() {
         var history = MonitorHistory(capacity: 2)
         history.append(snapshot(cpu: 1.4))
@@ -475,6 +512,8 @@ final class MonitorMetricsTests: XCTestCase {
 
     private func snapshot(
         cpu: Double? = nil,
+        disk: MonitorSnapshot.Disk? = nil,
+        network: MonitorSnapshot.Network? = nil,
         battery: MonitorSnapshot.Battery? = nil,
         power: MonitorSnapshot.Power? = nil
     ) -> MonitorSnapshot {
@@ -490,8 +529,8 @@ final class MonitorMetricsTests: XCTestCase {
             },
             gpu: nil,
             memory: nil,
-            disk: nil,
-            network: nil,
+            disk: disk,
+            network: network,
             battery: battery,
             power: power,
             display: nil,

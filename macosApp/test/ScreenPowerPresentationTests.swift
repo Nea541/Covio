@@ -148,3 +148,57 @@ final class ScreenPowerPresentationTests: XCTestCase {
         )
     }
 }
+
+#if DEBUG
+import AppKit
+import SwiftUI
+
+@MainActor
+final class MonitorPopoverLayoutTests: XCTestCase {
+    func testScreenPowerEntryOpensTheRelevantTask() {
+        XCTAssertEqual(MonitorPowerPage.entry(.currentState, batteryAvailable: true), .battery)
+        XCTAssertEqual(MonitorPowerPage.entry(.currentState, batteryAvailable: false), .lidOpen)
+        for battery in [true, false] {
+            XCTAssertEqual(MonitorPowerPage.entry(.lidOpen, batteryAvailable: battery), .lidOpen)
+            XCTAssertEqual(MonitorPowerPage.entry(.lidClosed, batteryAvailable: battery), .lidClosed)
+        }
+    }
+
+    func testScreenPowerTasksFitTheNarrowestSupportedPanel() throws {
+        let model = PowerPreviewModel()
+        let size = CGSize(width: MonitorPopoverMetrics.width, height: MonitorPopoverMetrics.minimumHeight)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.setFrameOrigin(NSPoint(x: -5_000, y: -5_000))
+        defer { window.orderOut(nil) }
+
+        func offset(for target: ScreenPowerControlTarget) throws -> CGFloat {
+            let host = NSHostingView(rootView: ScreenPowerControlPanel(
+                model: model, onClose: {}, initialTarget: target, panelHeightOverride: size.height
+            ))
+            window.contentView = host
+            window.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            host.layoutSubtreeIfNeeded()
+            let scroll = try XCTUnwrap(firstScrollView(in: host))
+            XCTAssertLessThanOrEqual(scroll.documentView?.bounds.width ?? 0, scroll.contentSize.width + 1)
+            return scroll.documentVisibleRect.minY
+        }
+
+        for target in ScreenPowerControlTarget.allCases {
+            XCTAssertEqual(try offset(for: target), 0, accuracy: 1)
+        }
+    }
+
+    private func firstScrollView(in view: NSView) -> NSScrollView? {
+        if let scroll = view as? NSScrollView { return scroll }
+        for child in view.subviews {
+            if let scroll = firstScrollView(in: child) { return scroll }
+        }
+        return nil
+    }
+}
+#endif
