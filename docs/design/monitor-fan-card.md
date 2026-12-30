@@ -15,6 +15,16 @@
 
 ## 2. 预览
 
+### 风扇控制
+
+对照场景为双风扇、自定义曲线和传感器列表收起。
+截图使用示例数据，渲染环境为 MacBookPro18,2 和 macOS 27.0.1，日期为 2026-12-29。
+
+| 外观 | 调整前 | 调整后 |
+| --- | --- | --- |
+| 浅色 | ![风扇曲线 · 浅色 · 调整前](previews/832-monitor-fan-light-before-1.png) | ![风扇曲线 · 浅色 · 调整后](previews/832-monitor-fan-light-after-1.png) |
+| 深色 | ![风扇曲线 · 深色 · 调整前](previews/832-monitor-fan-dark-before-1.png) | ![风扇曲线 · 深色 · 调整后](previews/832-monitor-fan-dark-after-1.png) |
+
 ### #816 历史表单
 
 以下截图在 macOS 27.0.1 / Apple Silicon 上使用测试数据渲染。

@@ -195,7 +195,17 @@ powerd 回退目标时，helper 等待一个短观察窗口。
 供电事件只保存在本机。
 卡片不读取序列号，不申请权限，不上传数据。
 
-## 9. 历史视觉（#816）
+## 9. 屏幕与电源
+
+电池页同时显示实测电量、系统目标与恢复阈值，底部保留锁定位置的屏幕操作。
+截图使用示例数据，渲染环境为 MacBookPro18,2 和 macOS 27.0.1，日期为 2026-12-29。
+
+| 外观 | 调整前 | 调整后 |
+| --- | --- | --- |
+| 浅色 | ![屏幕与电源 · 浅色 · 调整前](previews/832-monitor-power-light-before-1.png) | ![屏幕与电源 · 浅色 · 调整后](previews/832-monitor-power-light-after-1.png) |
+| 深色 | ![屏幕与电源 · 深色 · 调整前](previews/832-monitor-power-dark-before-1.png) | ![屏幕与电源 · 深色 · 调整后](previews/832-monitor-power-dark-after-1.png) |
+
+### 历史视觉（#816）
 
 以下截图在 macOS 27.0.1 / Apple Silicon 上使用测试数据渲染。
 

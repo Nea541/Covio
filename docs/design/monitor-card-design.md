@@ -48,7 +48,17 @@ flowchart TB
 趋势线不显示坐标轴。
 趋势线不替代精确数值。
 
-## 2. 历史预览
+## 2. 监控概览
+
+首行是可以直接打开的设备控制，下方分别展示性能和传输趋势。
+截图使用示例数据，渲染环境为 MacBookPro18,2 和 macOS 27.0.1，日期为 2026-12-29。
+
+| 外观 | 调整前 | 调整后 |
+| --- | --- | --- |
+| 浅色 | ![监控概览 · 浅色 · 调整前](previews/832-monitor-overview-light-before-1.png) | ![监控概览 · 浅色 · 调整后](previews/832-monitor-overview-light-after-1.png) |
+| 深色 | ![监控概览 · 深色 · 调整前](previews/832-monitor-overview-dark-before-1.png) | ![监控概览 · 深色 · 调整后](previews/832-monitor-overview-dark-after-1.png) |
+
+### 旧版网格
 
 以下为旧版三列网格，仅供对照。
 屏幕卡、电源卡与风扇卡的详情状态见专项文档。
