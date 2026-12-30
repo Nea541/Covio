@@ -54,5 +54,5 @@ fn generated_contract_exposes_tokens_and_copy() {
     assert_eq!(radius.light, 22.0);
 
     let copy = contract_design::copy_entry("copy/app/name").expect("app name copy");
-    assert_eq!(copy.en, "Covio");
+    assert_eq!(copy.en, "Perch");
 }

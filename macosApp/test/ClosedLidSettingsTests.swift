@@ -34,7 +34,7 @@ final class ClosedLidSettingsTests: XCTestCase {
 
         XCTAssertTrue(message.contains("电量已到下限"))
         XCTAssertTrue(message.contains("已连接外接屏"))
-        XCTAssertFalse(message.contains("Covio 系统支持"))
+        XCTAssertFalse(message.contains("Perch 系统支持"))
     }
 
     func testGuardMessageDeduplicatesThermalReasons() throws {

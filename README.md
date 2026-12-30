@@ -1,4 +1,9 @@
-# Covio
+# Perch
+
+Everything within reach.
+一切，触手可及。
+
+The macOS app now displays Perch. Existing installations, download filenames and updater identifiers retain Covio for compatibility.
 
 Covio is an independent cross-platform product.
 The first release targets macOS, Windows, and iOS.

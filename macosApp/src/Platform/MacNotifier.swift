@@ -85,7 +85,7 @@ final class MacNotifier: NSObject, Notifier, @unchecked Sendable {
             .replacingOccurrences(of: "\n", with: " ")
         PmsetCommand.run(
             "-e",
-            "display notification \"\(escaped)\" with title \"Covio\"",
+            "display notification \"\(escaped)\" with title \"\(ContractCopy.copyAppName.text)\"",
             executable: "/usr/bin/osascript"
         )
     }

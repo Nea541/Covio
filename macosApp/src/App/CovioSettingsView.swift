@@ -95,7 +95,9 @@ struct CovioSettingsView: View {
     }
 
     private var windowTitle: String {
-        chrome.settingsSection.pageTitle.text(for: runtime.language)
+        let name = ContractCopy.copyAppName.text(for: runtime.language)
+        let section = chrome.settingsSection.navTitle.text(for: runtime.language)
+        return "\(name) – \(section)"
     }
 }
 

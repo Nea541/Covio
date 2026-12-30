@@ -363,7 +363,7 @@ final class ContractConstantsTests: XCTestCase {
         XCTAssertEqual(contract.components.count, 30)
         XCTAssertEqual(contract.platformMappings.count, 33)
         XCTAssertEqual(contract.motionTokens.count, 11)
-        XCTAssertEqual(contract.entry(key: "copy/app/name")?.en, "Covio")
+        XCTAssertEqual(contract.entry(key: "copy/app/name")?.en, "Perch")
 
         // 枚举导出成类，所以用 `==` 比较，不写 `switch`。
         XCTAssertTrue(result.errors.isEmpty)
@@ -424,6 +424,23 @@ final class MacThemeTests: XCTestCase {
 
 /// 设置窗口的五个长期分类。
 final class SettingsSectionTests: XCTestCase {
+    func testPerchDisplayIdentityAndLocalizedTagline() {
+        let about = SettingsSection.updatesAbout
+        for language in AppLanguage.allCases {
+            XCTAssertEqual(about.pageTitle.text(for: language), "Perch")
+        }
+        XCTAssertEqual(about.pageSummary.text(for: .english), "Everything within reach.")
+        XCTAssertEqual(about.pageSummary.text(for: .simplifiedChinese), "一切，触手可及。")
+        XCTAssertEqual(ContractCopy.copyTrayActionQuit.en, "Quit Perch")
+        XCTAssertEqual(ContractCopy.copyTrayActionQuit.zhHans, "退出 Perch")
+        let bundle = Bundle.main
+        for key in ["CFBundleDisplayName", "CFBundleName"] {
+            XCTAssertEqual(bundle.object(forInfoDictionaryKey: key) as? String, "Perch")
+        }
+        XCTAssertEqual(bundle.executableURL?.lastPathComponent, "Covio")
+        XCTAssertEqual(bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String, "Covio.icns")
+    }
+
     /// 分类数量与顺序来自合同的 `copy/settings/nav/*`。
     func testSectionsMatchTheContractNavOrder() {
         XCTAssertEqual(
