@@ -485,6 +485,26 @@ mod tests {
     }
 
     #[test]
+    fn active_discharge_waits_five_points_then_charges_to_the_limit() {
+        let mut value = observation(45, 45);
+        value.active_discharge_enabled = true;
+        let mut state = ChargeLimitPolicyState::default();
+        for current in [45, 44, 43, 42, 41, 40, 41, 42, 43, 44, 45, 44] {
+            value.current_percent = Some(current);
+            value.observed_target_percent = Some(current);
+            let decision = evaluate(&value, state);
+            let charging = current == 40 || (state.charging_latch && current < 45);
+            assert_eq!(decision.resume_threshold_percent, 40);
+            assert_eq!(decision.charging_latch, charging);
+            assert_eq!(
+                decision.target_percent,
+                Some(if charging { 45 } else { current })
+            );
+            state.charging_latch = decision.charging_latch;
+        }
+    }
+
+    #[test]
     fn active_discharge_restart_uses_an_upper_hysteresis() {
         let mut value = observation(45, 45);
         value.active_discharge_enabled = true;
