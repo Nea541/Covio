@@ -2,9 +2,9 @@
 package com.covio.release
 
 object GeneratedReleaseIdentity {
-    const val clientVersion = "0.7.0-internal.43"
+    const val clientVersion = "0.7.0-internal.44"
     const val productVersion = "0.7.0"
-    const val buildNumber = 43
+    const val buildNumber = 44
     const val channel = "internal"
     const val helperProtocolVersion = 10
 }
