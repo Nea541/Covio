@@ -121,7 +121,6 @@ Validation results are in `docs/research/installer-size-reduction/validation/`.
 - [Covio 0.6.0-internal.32](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.32) is an older internal test.
 - [Covio 0.6.0-internal.31](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.31) is an older internal test.
 - [Covio 0.6.0-internal.30](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.30) is an older internal test.
-- [Covio 0.6.0-internal.35](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.35) is the previous internal test.
 - [Covio 0.6.0-internal.34](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.34) is an older internal test.
 - [Covio 0.6.0-internal.29](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.29) is an older internal test.
 - [Covio 0.6.0-internal.28](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.28) is an older internal test.
@@ -138,9 +137,9 @@ Validation results are in `docs/research/installer-size-reduction/validation/`.
 - [Covio 0.6.0 internal build 12](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.12) is an older internal test.
 - [Covio 0.6.0 internal build 11](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.11) is an older internal test.
 - [Covio 0.6.0 internal build 10](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.10) is an older internal test.
-- [Covio 0.6.0 internal build 9](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.9) is the previous internal test.
-- [Covio 0.6.0 internal build 8](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.8) is the previous internal test.
-- [Covio 0.6.0 internal build 7](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.7) is the previous internal test.
+- [Covio 0.6.0 internal build 9](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.9) is an older internal test.
+- [Covio 0.6.0 internal build 8](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.8) is an older internal test.
+- [Covio 0.6.0 internal build 7](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.7) is an older internal test.
 - [Covio 0.6.0 internal build 6](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.6) is an older internal test.
 - [Covio 0.5.2 internal build 5](https://github.com/wyz541/Covio/releases/tag/v0.5.2-internal.5) is an older internal test.
 - [Covio 0.5.1](https://github.com/wyz541/Covio/releases/tag/v0.5.1) is an older internal test.
@@ -150,7 +149,7 @@ Install steps:
 
 1. Download `Covio-0.7.0-internal.43.pkg`.
 2. Open the PKG and complete one administrator authorization.
-3. Open `Covio.app`.
+3. Open Perch (installed as `Covio.app`).
 4. Open Settings and confirm the automatic update state.
 
 Covio uses a clean install.
