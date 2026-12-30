@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 实时监控。设备控制优先，下一行显示资源占用，末行显示传输速率。
 ///
-/// 页面只在自己出现时运行采样任务。`HubView` 切到别的页后，SwiftUI 会取消
+/// 隐藏的面板可能保留视图。实时采样要同时受窗口可见状态和页面生命周期约束。`HubView` 切到别的页后，SwiftUI 会取消
 /// `.task`，采样器随之停止。
 struct MonitorTabView: View {
     let language: AppLanguage
@@ -16,6 +16,7 @@ struct MonitorTabView: View {
     private let onConsumeScreenPowerRequest: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.monitorIsVisible) private var visible
     @State private var snapshot: MonitorSnapshot
     @State private var history: MonitorHistory
     @State private var powerHistory = MonitorPowerHistory()
@@ -77,13 +78,14 @@ struct MonitorTabView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .task {
+        .environment(\.monitorSampleInterval, MonitorCadence.interval(for: snapshot))
+        .task(id: visible) {
             fanControlModel.updateGlobalHelperStatus(runtime?.helperStatus ?? powerModel?.helperStatus)
-            guard runsSampling else { return }
+            guard runsSampling, visible else { return }
             await runSamples()
         }
-        .task {
-            guard runsSampling else { return }
+        .task(id: visible) {
+            guard runsSampling, visible else { return }
             await runPowerSamples()
         }
         .sheet(isPresented: $reportPresented) {
@@ -433,6 +435,7 @@ private struct MonitorPowerCard: View {
     @State private var detailsPresented = false
     @State private var screenPowerTarget: ScreenPowerControlTarget = .currentState
     @State private var popoverID = UUID().uuidString
+    @Environment(\.monitorIsVisible) private var visible
     @State private var chargingPulse = false
     @FocusState private var isFocused: Bool
 
@@ -538,8 +541,8 @@ private struct MonitorPowerCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Spacer(minLength: 0)
                 MonitorPowerDualLineChart(
-                    powerValues: history.recentPower.map(Optional.some),
-                    temperatureValues: power.hasBattery ? history.recentTemperature.map(Optional.some) : [],
+                    powerValues: history.recentPower,
+                    temperatureValues: power.hasBattery ? history.recentTemperature : [],
                     powerAccent: accent, temperatureAccent: temperatureAccent,
                     emptyText: ContractCopy.copyMonitorPowerHistoryAccumulating.text(for: language)
                 )
@@ -619,9 +622,9 @@ private struct MonitorPowerCard: View {
         .onDisappear {
             popoverCoordinator?.setPresented(false, id: popoverID)
         }
-        .task(id: power.supply) {
+        .task(id: visible && power.supply == .charging && !reduceMotion) {
             chargingPulse = false
-            guard power.supply == .charging, !reduceMotion else { return }
+            guard visible, power.supply == .charging, !reduceMotion else { return }
             while !Task.isCancelled {
                 withAnimation(.easeInOut(duration: 0.7)) {
                     chargingPulse.toggle()
@@ -745,120 +748,29 @@ private struct MonitorPowerDualLineChart: View {
     let temperatureAccent: Color
     let emptyText: String
 
-    var body: some View {
-        GeometryReader { proxy in
-            let powerCount = validCount(powerValues)
-            let temperatureCount = validCount(temperatureValues)
-            let hasAnyData = powerCount + temperatureCount > 0
-            let hasEnoughData = max(powerCount, temperatureCount) >= 2
-            ZStack {
-                linePath(values: powerValues, in: proxy.size, zeroBaseline: true)
-                    .stroke(
-                        powerAccent,
-                        style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
-                    )
-                linePath(values: temperatureValues, in: proxy.size, zeroBaseline: false)
-                    .stroke(
-                        temperatureAccent.opacity(0.9),
-                        style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round)
-                    )
-                markerPath(values: powerValues, in: proxy.size, zeroBaseline: true)
-                    .fill(powerAccent)
-                markerPath(values: temperatureValues, in: proxy.size, zeroBaseline: false)
-                    .fill(temperatureAccent)
+    var capacity = MonitorPowerHistory.recentCapacity
 
-                if !hasAnyData {
-                    Text(emptyText)
-                        .font(.caption)
-                        .foregroundStyle(MacTheme.textSecondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if !hasEnoughData {
-                    Text(emptyText)
-                        .font(.caption)
-                        .foregroundStyle(MacTheme.textSecondary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(MacTheme.surface.opacity(0.72), in: Capsule())
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                }
+    var body: some View {
+        let waiting = max(powerValues.compactMap { $0 }.count, temperatureValues.compactMap { $0 }.count) < 2
+        ZStack {
+            MonitorTrend(
+                series: [
+                    .init(samples: powerValues, color: powerAccent, axis: .watts),
+                    .init(samples: temperatureValues, color: temperatureAccent, axis: .temperature)
+                ],
+                scale: .watts, capacity: capacity, interval: MonitorPowerFormat.powerRefreshSeconds
+            )
+            .allowsHitTesting(false)
+            if waiting {
+                Text(emptyText)
+                    .font(.caption)
+                    .foregroundStyle(MacTheme.textSecondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(MacTheme.surface.opacity(0.72), in: Capsule())
             }
         }
         .accessibilityHidden(true)
-    }
-
-    private func validCount(_ values: [Double?]) -> Int {
-        values.filter { $0?.isFinite == true }.count
-    }
-
-    private func markerPath(
-        values: [Double?],
-        in size: CGSize,
-        zeroBaseline: Bool
-    ) -> Path {
-        let finiteValues = values.compactMap { value -> Double? in
-            guard let value, value.isFinite else { return nil }
-            return value
-        }
-        guard let lastIndex = values.lastIndex(where: { $0?.isFinite == true }),
-              let lastValue = values[lastIndex],
-              !finiteValues.isEmpty
-        else { return Path() }
-
-        let minimum = zeroBaseline ? 0 : (finiteValues.min() ?? 0) - 1
-        let maximum = zeroBaseline
-            ? max(finiteValues.max() ?? 1, 0.1)
-            : max((finiteValues.max() ?? 1) + 1, minimum + 1)
-        let span = max(0.001, maximum - minimum)
-        let denominator = max(1, values.count - 1)
-        let x = values.count == 1
-            ? size.width
-            : size.width * CGFloat(lastIndex) / CGFloat(denominator)
-        let normalized = min(1, max(0, (lastValue - minimum) / span))
-        let y = size.height - CGFloat(normalized) * max(0, size.height - 2) - 1
-        var path = Path()
-        path.addEllipse(in: CGRect(x: x - 1.8, y: y - 1.8, width: 3.6, height: 3.6))
-        return path
-    }
-
-    private func linePath(
-        values: [Double?],
-        in size: CGSize,
-        zeroBaseline: Bool
-    ) -> Path {
-        let finiteValues = values.compactMap { value -> Double? in
-            guard let value, value.isFinite else { return nil }
-            return value
-        }
-        guard !finiteValues.isEmpty else { return Path() }
-
-        let minimum = zeroBaseline ? 0 : (finiteValues.min() ?? 0) - 1
-        let maximum = zeroBaseline
-            ? max(finiteValues.max() ?? 1, 0.1)
-            : max((finiteValues.max() ?? 1) + 1, minimum + 1)
-        let span = max(0.001, maximum - minimum)
-        let denominator = max(1, values.count - 1)
-        var path = Path()
-        var hasCurrentPoint = false
-
-        for (index, raw) in values.enumerated() {
-            guard let value = raw, value.isFinite else {
-                hasCurrentPoint = false
-                continue
-            }
-            let x = values.count == 1
-                ? size.width
-                : size.width * CGFloat(index) / CGFloat(denominator)
-            let normalized = min(1, max(0, (value - minimum) / span))
-            let y = size.height - CGFloat(normalized) * max(0, size.height - 2) - 1
-            let point = CGPoint(x: x, y: y)
-            if hasCurrentPoint {
-                path.addLine(to: point)
-            } else {
-                path.move(to: point)
-            }
-            hasCurrentPoint = true
-        }
-        return path
     }
 }
 
@@ -1014,7 +926,8 @@ struct MonitorPowerDetailPanel: View {
                 temperatureValues: power.hasBattery ? points.map(\.temperatureCelsius) : [],
                 powerAccent: MacTheme.successText,
                 temperatureAccent: MacTheme.warningText,
-                emptyText: ContractCopy.copyMonitorPowerHistoryAccumulating.text(for: language)
+                emptyText: ContractCopy.copyMonitorPowerHistoryAccumulating.text(for: language),
+                capacity: MonitorPowerHistory.windowMinutes
             )
             .frame(height: 104)
         } header: {
@@ -1179,7 +1092,7 @@ private struct MonitorGaugeCard: View {
     var body: some View {
         MonitorCardShell(kind: kind, accent: accent, language: language, headline: value) {
             MonitorTrend(series: [.init(values: history, color: accent)], scale: .percent)
-                .frame(height: 70)
+                .frame(height: 76)
             Spacer(minLength: 0)
             if let perCore, !perCore.isEmpty {
                 HStack {
@@ -1244,6 +1157,8 @@ private struct MonitorTransferCard: View {
         }
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private func rateBlock(_ rate: Rate) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
@@ -1255,6 +1170,8 @@ private struct MonitorTransferCard: View {
             Text(MonitorFormat.rate(rate.current))
                 .font(.system(size: 22, weight: .semibold, design: .rounded))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                .contentTransition(.numericText(value: rate.current))
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: rate.current)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1309,6 +1226,8 @@ struct MonitorCardShell<Content: View>: View {
                     Text(headline)
                         .font(.system(size: 26, weight: .semibold, design: .rounded))
                         .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: headline)
                 }
                 if let context {
                     Text(context).font(.callout).foregroundStyle(.secondary).lineLimit(1)
@@ -1347,6 +1266,7 @@ struct MonitorCardShell<Content: View>: View {
 }
 
 struct MonitorRing: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let fraction: Double?
     let accent: Color
     let value: String
@@ -1356,123 +1276,16 @@ struct MonitorRing: View {
             Text(value)
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                .contentTransition(.numericText(value: fraction ?? 0))
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: value)
         }
         .frame(width: 76, height: 76)
         .accessibilityHidden(true)
     }
 }
 
-/// Restrict comparisons to series in the same units. The pointer follows actual samples.
-struct MonitorTrend: View {
-    struct Series {
-        let values: [Double]
-        let color: Color
-    }
-
-    enum Scale {
-        case percent, rate, temperature
-
-        func format(_ value: Double) -> String {
-            switch self {
-            case .percent: MonitorFormat.percent(value)
-            case .rate: MonitorFormat.rate(value)
-            case .temperature: MonitorFanFormat.temperature(value)
-            }
-        }
-    }
-
-    let series: [Series]
-    var scale: Scale = .rate
-    @State private var cursor: CGFloat?
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
-
-    var body: some View {
-        let count = series.map(\.values.count).min() ?? 0
-        let peak = scale == .percent ? 1 : max(1, series.compactMap { $0.values.max() }.max() ?? 0)
-        let base = scale == .temperature ? min(peak - 1, series.first?.values.min() ?? 0) : 0
-        GeometryReader { geometry in
-            let size = geometry.size
-            ZStack {
-                Canvas { context, size in
-                    let bottom = size.height - 3
-                    for fraction in [0.0, 0.5, 1.0] {
-                        let y = 3 + (bottom - 3) * fraction
-                        var guide = Path()
-                        guide.move(to: CGPoint(x: 0, y: y))
-                        guide.addLine(to: CGPoint(x: size.width, y: y))
-                        context.stroke(guide, with: .color(.secondary.opacity(0.18)),
-                                       style: StrokeStyle(lineWidth: 0.6, dash: [3, 4]))
-                    }
-                    guard count > 0 else { return }
-                    for (index, item) in series.enumerated() {
-                        let points = item.values.suffix(count).enumerated().map { offset, value in
-                            CGPoint(x: count == 1 ? size.width - 3 : 3 + (size.width - 6) * CGFloat(offset) / CGFloat(count - 1),
-                                    y: bottom - (bottom - 3) * min(1, max(0, (value - base) / (peak - base))))
-                        }
-                        guard let last = points.last else { continue }
-                        if count == 1 {
-                            context.fill(Path(ellipseIn: CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)),
-                                         with: .color(item.color))
-                            continue
-                        }
-                        var line = Path()
-                        line.addLines(points)
-                        var area = line
-                        area.addLine(to: CGPoint(x: last.x, y: bottom))
-                        area.addLine(to: CGPoint(x: 3, y: bottom))
-                        area.closeSubpath()
-                        context.fill(area, with: .linearGradient(
-                            Gradient(colors: [item.color.opacity(0.28), item.color.opacity(0.01)]),
-                            startPoint: .zero, endPoint: CGPoint(x: 0, y: bottom)
-                        ))
-                        context.stroke(line, with: .color(item.color),
-                                       style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round,
-                                                          dash: differentiate && index == 1 ? [4, 3] : []))
-                        let end = cursor.map { points[Self.index($0, count: count)] } ?? last
-                        context.fill(Path(ellipseIn: CGRect(x: end.x - 3, y: end.y - 3, width: 6, height: 6)),
-                                     with: .color(item.color))
-                    }
-                }
-                if let cursor, count > 0 {
-                    let index = Self.index(cursor, count: count)
-                    let x = count == 1 ? size.width - 3 : 3 + (size.width - 6) * CGFloat(index) / CGFloat(count - 1)
-                    Rectangle().fill(.secondary.opacity(0.35)).frame(width: 1).position(x: x, y: size.height / 2)
-                    HStack(spacing: 8) {
-                        ForEach(series.indices, id: \.self) { i in
-                            let item = series[i]
-                            let value = item.values[item.values.count - count + index]
-                            HStack(spacing: 3) {
-                                if series.count > 1 {
-                                    Image(systemName: i == 0 ? "arrow.down" : "arrow.up")
-                                        .foregroundStyle(item.color)
-                                }
-                                Text(scale.format(value))
-                            }
-                        }
-                    }
-                    .font(.caption.weight(.medium)).monospacedDigit()
-                    .padding(.vertical, 4).padding(.horizontal, 8)
-                    .background(.regularMaterial, in: Capsule())
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: cursor < 0.5 ? .topTrailing : .topLeading)
-                }
-            }
-            .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let location): cursor = (location.x - 3) / max(1, size.width - 6)
-                case .ended: cursor = nil
-                }
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    static func index(_ position: CGFloat, count: Int) -> Int {
-        Int((min(1, max(0, position)) * CGFloat(max(0, count - 1))).rounded())
-    }
-}
-
 private struct MonitorCoreBars: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let values: [Double]
     let accent: Color
 
@@ -1483,6 +1296,7 @@ private struct MonitorCoreBars: View {
                     .fill(accent.opacity(0.35 + min(0.65, max(0, value) * 0.65)))
                     .frame(maxWidth: .infinity)
                     .frame(height: max(2, 18 * min(1, max(0, value))))
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.32), value: value)
             }
         }
         .frame(height: 18, alignment: .bottom)

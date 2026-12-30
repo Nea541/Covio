@@ -201,8 +201,8 @@ struct MonitorPowerHistory: Equatable, Sendable {
     static let windowMinutes = 30
     static let recentCapacity = 60
 
-    private(set) var recentPower: [Double] = []
-    private(set) var recentTemperature: [Double] = []
+    private(set) var recentPower: [Double?] = []
+    private(set) var recentTemperature: [Double?] = []
 
     private var completedMinutes: [MonitorPowerMinutePoint] = []
     private var activeMinuteStart: Date?
@@ -213,21 +213,17 @@ struct MonitorPowerHistory: Equatable, Sendable {
     private var activeSampleCount = 0
 
     mutating func append(_ power: MonitorSnapshot.Power, at date: Date = Date()) {
-        if let watts = power.watts, watts.isFinite, watts >= 0 {
-            recentPower.append(watts)
-            if recentPower.count > Self.recentCapacity {
-                recentPower.removeFirst(recentPower.count - Self.recentCapacity)
-            }
-        }
-        if let temperature = power.temperatureCelsius,
-           temperature.isFinite {
-            recentTemperature.append(temperature)
-            if recentTemperature.count > Self.recentCapacity {
-                recentTemperature.removeFirst(recentTemperature.count - Self.recentCapacity)
-            }
+        // 两个通道共用一个采样位置。缺失值留空，防止后续读数错位。
+        let watts = power.watts.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        let temperature = power.temperatureCelsius.flatMap { $0.isFinite ? $0 : nil }
+        recentPower.append(watts)
+        recentTemperature.append(temperature)
+        if recentPower.count > Self.recentCapacity {
+            recentPower.removeFirst()
+            recentTemperature.removeFirst()
         }
 
-        guard power.watts != nil || power.temperatureCelsius != nil else { return }
+        guard watts != nil || temperature != nil else { return }
         let minuteStart = Calendar.current.dateInterval(of: .minute, for: date)?.start ?? date
         if activeMinuteStart != minuteStart {
             finalizeActiveMinute()
@@ -235,12 +231,11 @@ struct MonitorPowerHistory: Equatable, Sendable {
         }
 
         activeSampleCount += 1
-        if let watts = power.watts, watts.isFinite, watts >= 0 {
+        if let watts {
             activePowerSum += watts
             activePowerCount += 1
         }
-        if let temperature = power.temperatureCelsius,
-           temperature.isFinite {
+        if let temperature {
             activeTemperatureSum += temperature
             activeTemperatureCount += 1
         }
