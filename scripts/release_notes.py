@@ -159,6 +159,7 @@ def update_readme(text: str, previous: InternalTag, current: InternalTag) -> str
     download_prefixes = (
         "- [Default DMG]",
         "- [Transactional PKG]",
+        "- [App ZIP]",
         "- [Release page]",
         "- [Checksums]",
         "- [Windows x64 installer]",
