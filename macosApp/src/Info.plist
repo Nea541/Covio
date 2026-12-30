@@ -12,8 +12,9 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<!-- Finder 先按磁盘上的文件名匹配，再取 InfoPlist.strings 中的显示名。 -->
 	<key>CFBundleDisplayName</key>
-	<string>Perch</string>
+	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundleName</key>
 	<string>Perch</string>
 	<key>CFBundlePackageType</key>

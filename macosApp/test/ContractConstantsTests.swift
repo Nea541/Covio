@@ -437,6 +437,9 @@ final class SettingsSectionTests: XCTestCase {
         for key in ["CFBundleDisplayName", "CFBundleName"] {
             XCTAssertEqual(bundle.object(forInfoDictionaryKey: key) as? String, "Perch")
         }
+        let displayName = FileManager.default.displayName(atPath: bundle.bundlePath)
+        XCTAssertEqual((displayName as NSString).deletingPathExtension, "Perch")
+        XCTAssertEqual(bundle.bundleURL.lastPathComponent, "Covio.app")
         XCTAssertEqual(bundle.executableURL?.lastPathComponent, "Covio")
         XCTAssertEqual(bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String, "Covio.icns")
     }
