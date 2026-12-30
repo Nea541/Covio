@@ -93,7 +93,7 @@ See [Windows Compose host](docs/design/windows-compose-host.md).
 ## Download (internal test)
 
 Covio is under internal test.
-Covio 0.7.0-internal.42 is the current internal build.
+Covio 0.7.0-internal.43 is the current internal build.
 The internal release is macOS-only and includes the signed DMG, PKG, app ZIP, updater ZIP and checksums. iOS and Windows artifacts are not release requirements.
 The macOS build requires macOS 26 or later on Apple Silicon.
 The Windows build supports Windows 11 x64.
@@ -106,12 +106,13 @@ Later internal updates do not request administrator credentials.
 Users running internal builds .32 or .33 must install the .34 PKG manually once.
 Validation results are in `docs/research/installer-size-reduction/validation/`.
 
-- [Default DMG](https://github.com/Nea541/Covio/releases/download/v0.7.0-internal.42/Covio-0.7.0-internal.42.dmg)
-- [Transactional PKG](https://github.com/Nea541/Covio/releases/download/v0.7.0-internal.42/Covio-0.7.0-internal.42.pkg)
-- [App ZIP](https://github.com/Nea541/Covio/releases/download/v0.7.0-internal.42/Covio-0.7.0-internal.42.app.zip)
-- [Checksums](https://github.com/Nea541/Covio/releases/download/v0.7.0-internal.42/checksums.txt)
-- [Release page](https://github.com/Nea541/Covio/releases/tag/v0.7.0-internal.42)
-- [Covio 0.7.0-internal.40](https://github.com/wyz541/Covio/releases/tag/v0.7.0-internal.40) is the previous internal test.
+- [Default DMG](https://github.com/Nea541/Covio/releases/download/v0.7.0-internal.43/Covio-0.7.0-internal.43.dmg)
+- [Transactional PKG](https://github.com/Nea541/Covio/releases/download/v0.7.0-internal.43/Covio-0.7.0-internal.43.pkg)
+- [App ZIP](https://github.com/Nea541/Covio/releases/download/v0.7.0-internal.43/Covio-0.7.0-internal.43.app.zip)
+- [Checksums](https://github.com/Nea541/Covio/releases/download/v0.7.0-internal.43/checksums.txt)
+- [Release page](https://github.com/Nea541/Covio/releases/tag/v0.7.0-internal.43)
+- [Covio 0.7.0-internal.42](https://github.com/Nea541/Covio/releases/tag/v0.7.0-internal.42) is the previous internal test.
+- [Covio 0.7.0-internal.40](https://github.com/wyz541/Covio/releases/tag/v0.7.0-internal.40) is an older internal test.
 - [Covio 0.7.0-internal.39](https://github.com/wyz541/Covio/releases/tag/v0.7.0-internal.39) is an older internal test.
 - [Covio 0.7.0-internal.38](https://github.com/wyz541/Covio/releases/tag/v0.7.0-internal.38) is an older internal test.
 - [Covio 0.6.0-internal.37](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.37) is an older internal test.
@@ -147,7 +148,7 @@ Validation results are in `docs/research/installer-size-reduction/validation/`.
 
 Install steps:
 
-1. Download `Covio-0.7.0-internal.42.pkg`.
+1. Download `Covio-0.7.0-internal.43.pkg`.
 2. Open the PKG and complete one administrator authorization.
 3. Open `Covio.app`.
 4. Open Settings and confirm the automatic update state.

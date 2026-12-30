@@ -3,9 +3,9 @@
 import Foundation
 
 enum GeneratedReleaseIdentity {
-    static let clientVersion = "0.7.0-internal.42"
+    static let clientVersion = "0.7.0-internal.43"
     static let productVersion = "0.7.0"
-    static let buildNumber = 42
+    static let buildNumber = 43
     static let channel = "internal"
     static let helperProtocolVersion = 10
 }

@@ -41,6 +41,7 @@ Covio 0.6.0-internal.15 is the current internal build.
 
 - [Default DMG](https://github.com/o/r/releases/download/v0.6.0-internal.15/Covio-0.6.0-internal.15.dmg)
 - [Transactional PKG](https://github.com/o/r/releases/download/v0.6.0-internal.15/Covio-0.6.0-internal.15.pkg)
+- [App ZIP](https://github.com/o/r/releases/download/v0.6.0-internal.15/Covio-0.6.0-internal.15.app.zip)
 - [Release page](https://github.com/o/r/releases/tag/v0.6.0-internal.15)
 - [Checksums](https://github.com/o/r/releases/download/v0.6.0-internal.15/checksums.txt)
 - [Windows x64 installer](https://github.com/wyz541/kmp-Covio/releases/download/v0.6.0-internal.15/Covio-0.6.0-internal.15-windows-x64-setup.exe)
@@ -124,6 +125,7 @@ class ReleaseNotesTests(unittest.TestCase):
         )
         self.assertIn("1. Download `Covio-0.6.0-internal.16.pkg`.", text)
         self.assertIn("/download/v0.6.0-internal.16/Covio-0.6.0-internal.16.dmg", text)
+        self.assertIn("/download/v0.6.0-internal.16/Covio-0.6.0-internal.16.app.zip", text)
         self.assertIn("/tag/v0.6.0-internal.16)", text)
         self.assertNotIn("/download/v0.6.0-internal.15/", text)
         self.assertIn(
