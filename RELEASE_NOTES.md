@@ -1,4 +1,4 @@
-# Covio 0.7.0-internal.44
+# Covio 0.7.0-internal.45
 
 **Perch**
 
@@ -6,13 +6,12 @@ Everything within reach.
 
 一切，触手可及。
 
-工作台现在从屏幕顶部中央向下展开，收起时沿原路返回。
+新的应用图标是一枚金色羽叶和栖在叶柄上的金色玻璃小鸟。
 
-## 从 0.7.0-internal.43 到 0.7.0-internal.44 的变化
+## 从 0.7.0-internal.44 到 0.7.0-internal.45 的变化
 
-- 唤起工作台时，Liquid Glass 浮层从顶部触发区向两侧舒展，再向下逐步露出工具。文字和控件保持原有大小。
-- 在工作台收起途中再次打开，动画会从当前位置继续。
-- 开启“减少动态效果”后，工作台只淡入淡出。开启“降低透明度”或“增强对比度”后，使用不透明背景。
+- 重做 Perch 应用图标：透明背景上，一只金色玻璃小鸟停在当栖枝的金色羽叶叶柄上。Dock、Finder、Windows 安装包和指南页的图标一起换成新图形。
+- 菜单栏图标保持不变，仍是玻璃吊卡。
 
 ## 安装
 
@@ -22,4 +21,4 @@ Everything within reach.
 
 ## 验证
 
-在 Apple Silicon Mac 上验证了浅色和深色外观、首次展开、收起途中重新打开，以及“减少动态效果”。详见 [#841](https://github.com/Nea541/Covio/pull/841)。
+在 Apple Silicon Mac 上按明暗外观检查了 400 / 128 / 64 / 32 / 16 px 的图标渲染，测试构建的 `Covio.icns` 与新图标一致，`bash scripts/test-all.sh` 全部通过。详见 [#845](https://github.com/Nea541/Covio/pull/845)。
