@@ -669,7 +669,7 @@ sudo "/Library/Application Support/Covio/Installer/recover.sh"
 The offline model adds about 1.8 GB before DMG compression.
 Use `python3 scripts/file_naming_model.py verify-manifest` to validate the fixed file list without downloading weights.
 
-The icon source is `assets/Covio.iconset`. Run `iconutil --convert icns --output macosApp/src/Covio.icns assets/Covio.iconset` after a change.
+The icon master is `assets/Covio.png`, a 1024 px RGBA render. Run `swift scripts/generate-app-icon.swift` after a change to regenerate `assets/Covio.iconset`, `macosApp/src/Covio.icns` and `assets/windows/Covio.ico`.
 The Xcode target copies `macosApp/src/Covio.icns` into the bundle, so every build carries the icon.
 
 The app is arm64 only. The Rust static library and helper are arm64.
